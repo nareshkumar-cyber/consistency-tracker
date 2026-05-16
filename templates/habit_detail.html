@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}{{ habit.name }} - Details | Consistency Tracker{% endblock %}
+
+{% block content %}
+<div style="min-height: 100vh; display: flex; flex-direction: column; padding: 4rem 2rem;">
+    <!-- Back Button -->
+    <div style="max-width: 900px; margin: 0 auto; width: 100%; margin-bottom: 2rem;">
+        <a href="{{ url_for('dashboard') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-weight: 500; font-size: 1rem; transition: color 0.3s;">
+            <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Main Content Header -->
+    <div style="max-width: 900px; margin: 0 auto; width: 100%; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 2rem; margin-bottom: 3rem; animation: slideUp 0.6s ease-out;">
+        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+            {% if habit.schedule_time and habit.schedule_time != 'Anytime' %}
+            <span class="schedule-badge" style="margin: 0;">{{ habit.schedule_time }}</span>
+            {% endif %}
+            <span style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px;">Work Details</span>
+        </div>
+        <h1 style="font-size: 4rem; font-weight: 800; letter-spacing: -2px; margin: 0; background: linear-gradient(90deg, var(--text-main), var(--text-muted)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            {{ habit.name }}
+        </h1>
+        
+        {% if habit.progress is not none %}
+        <div style="margin-top: 2rem;">
+            <div style="display: flex; justify-content: space-between; font-size: 1.1rem; margin-bottom: 1rem;">
+                <span style="font-weight: 600; color: var(--text-main);">{{ habit.progress }}% Completed</span>
+                <span style="color: var(--orange); font-weight: 500;">{{ habit.days_remaining }} days remaining</span>
+            </div>
+            <div style="width: 100%; height: 12px; background: rgba(0,0,0,0.05); border-radius: 6px; overflow: hidden; position: relative;">
+                <div style="width: {{ habit.progress }}%; height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary), var(--purple)); border-radius: 6px; transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);"></div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Stats Grid -->
+    <div style="max-width: 900px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; margin-bottom: 4rem; animation: slideUp 0.8s ease-out;">
+        <div style="background: var(--card-bg); padding: 2rem; border-radius: 16px; border: 1px solid var(--glass-border); transition: transform 0.3s;">
+            <p style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem;">Days Logged</p>
+            <h2 style="font-size: 2.5rem; color: var(--secondary); margin: 0;">{{ habit.total_completions }}</h2>
+        </div>
+        
+        <div style="background: var(--card-bg); padding: 2rem; border-radius: 16px; border: 1px solid var(--glass-border); transition: transform 0.3s;">
+            <p style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem;">Schedule</p>
+            <h2 style="font-size: 2.5rem; color: var(--primary); margin: 0;">{{ habit.schedule_time or 'Anytime' }}</h2>
+        </div>
+        
+        <div style="background: var(--card-bg); padding: 2rem; border-radius: 16px; border: 1px solid var(--glass-border); transition: transform 0.3s;">
+            <p style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem;">Status</p>
+            <h2 style="font-size: 2.5rem; color: {% if habit.progress and habit.progress >= 100 %}var(--green){% else %}var(--orange){% endif %}; margin: 0;">
+                {% if habit.progress and habit.progress >= 100 %}Done{% else %}Active{% endif %}
+            </h2>
+        </div>
+    </div>
+
+    <!-- Smart Guidance -->
+    <div style="max-width: 900px; margin: 0 auto; width: 100%; background: rgba(37, 99, 235, 0.05); padding: 3rem; border-radius: 20px; border-left: 4px solid var(--primary); animation: slideUp 1s ease-out;">
+        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+            <i class="fa-solid fa-bolt text-gold" style="font-size: 1.5rem;"></i>
+            <h3 style="font-size: 1.5rem; color: var(--primary); margin: 0; text-transform: uppercase; letter-spacing: 1px;">Smart Guidance</h3>
+        </div>
+        <p style="font-size: 1.2rem; color: var(--text-main); margin: 0; line-height: 1.6;">{{ guidance }}</p>
+    </div>
+</div>
+
+<style>
+    @keyframes slideUp {
+        from { opacity: 0; transform: translateY(40px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+{% endblock %}

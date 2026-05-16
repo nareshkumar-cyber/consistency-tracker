@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Consistency Tracker{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar glass">
+        <div class="sidebar-header">
+            <i class="fa-solid fa-layer-group text-gradient"></i>
+            <h2>Tracker</h2>
+        </div>
+        
+        <div class="user-profile">
+            <div class="avatar">{{ user.name[0] }}</div>
+            <div class="user-info">
+                <h4>{{ user.name }}</h4>
+                <p>{{ user.email }}</p>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="#" class="active"><i class="fa-solid fa-chart-line"></i> Dashboard</a>
+            <a href="#" id="export-btn"><i class="fa-solid fa-download"></i> Export Report</a>
+            <a href="{{ url_for('logout') }}" class="text-red"><i class="fa-solid fa-sign-out-alt"></i> Logout</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="dashboard-main">
+        <header class="top-header">
+            <h1>Welcome back, {{ user.name.split(' ')[0] }}! 👋</h1>
+            <div class="date-display" id="current-date"></div>
+        </header>
+
+        <!-- Stats Row -->
+        <div class="stats-grid">
+            <div class="stat-card glass animate-up">
+                <div class="stat-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
+                <div class="stat-info">
+                    <p>Current Streak</p>
+                    <h3 id="current-streak">0 days</h3>
+                </div>
+            </div>
+            
+            <div class="stat-card glass animate-up delay-1">
+                <div class="stat-icon bg-gold"><i class="fa-solid fa-trophy"></i></div>
+                <div class="stat-info">
+                    <p>Longest Streak</p>
+                    <h3 id="longest-streak">0 days</h3>
+                </div>
+            </div>
+            
+            <div class="stat-card glass animate-up delay-2">
+                <div class="stat-icon bg-green"><i class="fa-solid fa-check-double"></i></div>
+                <div class="stat-info">
+                    <p>Total Completed</p>
+                    <h3 id="total-completed">0</h3>
+                </div>
+            </div>
+
+            <div class="stat-card glass animate-up delay-3">
+                <div class="stat-icon" style="background: rgba(0,255,255,0.1); color: var(--secondary);"><i class="fa-solid fa-percent"></i></div>
+                <div class="stat-info">
+                    <p>Consistency</p>
+                    <h3 id="consistency-score">0%</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Suggestion -->
+        <div class="ai-suggestion-box glass animate-up delay-3">
+            <i class="fa-solid fa-robot text-purple"></i>
+            <p id="ai-suggestion-text">Loading insights...</p>
+        </div>
+
+        <!-- Habits Section (Full Width) -->
+        <div class="habits-section animate-up delay-4" style="padding: 0; background: transparent; border: none; box-shadow: none; margin-bottom: 3rem;">
+            <div class="section-header" style="margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem;">
+                <h2 style="font-size: 2.5rem; font-weight: 800; letter-spacing: -1px; text-transform: uppercase;">Your Works</h2>
+                <button class="btn-icon" id="open-add-modal" style="transform: scale(1.2); background: var(--primary); color: #fff; border: none;"><i class="fa-solid fa-plus"></i></button>
+            </div>
+            
+            <div class="habits-list" id="habits-container" style="display: flex; flex-direction: column; gap: 1.5rem;">
+                <!-- Habits injected here via JS -->
+                <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+            </div>
+        </div>
+
+        <!-- Main Grid for Chart -->
+        <div class="main-grid">
+            <div style="display: none;"></div>
+
+            <!-- Chart & Gamification -->
+            <div class="side-section animate-up delay-5">
+                <div class="chart-container glass">
+                    <h2>Weekly Progress</h2>
+                    <canvas id="progressChart"></canvas>
+                </div>
+                
+                <div class="badges-container glass mt-4">
+                    <h2>Your Badges</h2>
+                    <div class="badges-grid" id="badges-grid">
+                        <div class="badge locked" id="badge-7"><i class="fa-solid fa-medal"></i> 7 Days</div>
+                        <div class="badge locked" id="badge-30"><i class="fa-solid fa-crown"></i> 30 Days</div>
+                        <div class="badge locked" id="badge-100"><i class="fa-solid fa-gem"></i> 100 Days</div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+</div>
+
+<!-- Add Habit Modal -->
+<div class="modal-overlay" id="add-modal">
+    <div class="modal glass">
+        <div class="modal-header">
+            <h3>Create New Habit</h3>
+            <button class="close-btn" id="close-modal"><i class="fa-solid fa-times"></i></button>
+        </div>
+        <div class="modal-body">
+            <input type="text" id="new-habit-name" placeholder="e.g. Read 10 pages, Workout..." class="input-field mb-3" style="margin-bottom: 1rem;">
+            <select id="habit-schedule" class="input-field mb-3">
+                <option value="Anytime">Anytime</option>
+                <option value="Morning">Morning</option>
+                <option value="Afternoon">Afternoon</option>
+                <option value="Evening">Evening</option>
+            </select>
+            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="flex: 1;">
+                    <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">Start Date (Optional)</label>
+                    <input type="date" id="work-start" class="input-field">
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">End Date (Optional)</label>
+                    <input type="date" id="work-end" class="input-field">
+                </div>
+            </div>
+            <button class="btn-primary w-100 mt-3" id="save-habit-btn" style="margin-top: 1.5rem;">Save Habit</button>
+        </div>
+</div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast-notification" class="toast glass" style="display: none;">
+    <div class="toast-content">
+        <i class="fa-solid fa-bell text-orange"></i>
+        <div>
+            <h4>Reminder!</h4>
+            <p id="toast-message">Don't break your streak! Complete a habit today.</p>
+        </div>
+    </div>
+    <button id="close-toast" class="close-btn"><i class="fa-solid fa-times"></i></button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
