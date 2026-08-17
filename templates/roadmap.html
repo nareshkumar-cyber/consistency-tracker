@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Generate Roadmap - Consistency Tracker{% endblock %}
+
+{% block content %}
+<div class="layout-wrapper">
+    {% include 'sidebar.html' %}
+
+    <main class="main-content">
+        <div class="top-nav glass" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1 style="margin: 0;">AI Learning Roadmap <i class="fa-solid fa-wand-magic-sparkles text-primary"></i></h1>
+                <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem;">Generate a structured path to mastery</p>
+            </div>
+            <div class="user-profile">
+                <img src="{{ user.avatar_url or 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + user.email }}" alt="Profile" class="avatar">
+            </div>
+        </div>
+
+        <div class="glass animate-up" style="max-width: 700px; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px;">
+            <!-- Background Decoration -->
+            <div style="position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; background: linear-gradient(135deg, var(--primary), var(--secondary)); filter: blur(50px); opacity: 0.3; border-radius: 50%; pointer-events: none;"></div>
+            <div style="position: absolute; bottom: -50px; left: -50px; width: 150px; height: 150px; background: linear-gradient(135deg, var(--secondary), var(--purple)); filter: blur(50px); opacity: 0.3; border-radius: 50%; pointer-events: none;"></div>
+
+            <i class="fa-solid fa-graduation-cap" style="font-size: 3.5rem; background: -webkit-linear-gradient(45deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1rem;"></i>
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem;">What's your next goal?</h2>
+            <p style="color: var(--text-muted); margin-bottom: 2.5rem; font-size: 1.1rem;">Let our AI craft a step-by-step month-by-month journey to help you achieve expertise.</p>
+            
+            <div style="text-align: left; margin-bottom: 1.5rem;">
+                <label style="display: block; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main);">Topic to Master</label>
+                <input type="text" id="roadmap-topic" class="input-field" placeholder="e.g., Advanced Python, Digital Marketing, Guitar..." style="font-size: 1.1rem; padding: 1.2rem; background: var(--bg-color); border: 2px solid transparent; transition: all 0.3s;">
+                <div style="margin-top: 0.8rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Full Stack Web Development'">Web Dev</span>
+                    <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Machine Learning'">Machine Learning</span>
+                    <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Personal Finance'">Personal Finance</span>
+                </div>
+            </div>
+            
+            <div style="text-align: left; margin-bottom: 2.5rem;">
+                <label style="display: block; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main);">Duration</label>
+                <select id="roadmap-duration" class="input-field" style="font-size: 1.1rem; padding: 1.2rem; background: var(--bg-color); border: 2px solid transparent; transition: all 0.3s; cursor: pointer;">
+                    <option value="1 month">1 Month (Crash Course)</option>
+                    <option value="3 months">3 Months (Deep Dive)</option>
+                    <option value="6 months">6 Months (Mastery)</option>
+                </select>
+            </div>
+            
+            <button id="generate-btn" class="btn btn-primary" style="width: 100%; padding: 1.2rem; font-size: 1.2rem; font-weight: 600; background: linear-gradient(45deg, var(--primary), var(--secondary)); border: none; box-shadow: 0 10px 20px rgba(0, 240, 255, 0.2); transition: transform 0.3s, box-shadow 0.3s;">
+                Generate Magic Roadmap <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+            </button>
+            
+            <div id="loading-indicator" style="display: none; margin-top: 2rem;">
+                <div class="loader" style="width: 40px; height: 40px; border: 4px solid rgba(0, 240, 255, 0.2); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 1rem;"></div>
+                <h3 style="color: var(--primary); margin-bottom: 0.25rem;">Designing your journey...</h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Synthesizing optimal learning paths.</p>
+            </div>
+        </div>
+        
+        <!-- Preview Section -->
+        <div id="preview-section" class="animate-up delay-1" style="display: none; margin-top: 3rem; max-width: 800px; margin-left: auto; margin-right: auto;">
+            <div class="glass" style="padding: 2.5rem; border-radius: 24px; position: relative;">
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--green); padding: 0.5rem 1rem; font-size: 0.9rem; margin-bottom: 1rem; display: inline-block;">Roadmap Ready</span>
+                    <h2 id="preview-title" style="font-size: 2.2rem; margin: 0;"></h2>
+                </div>
+                
+                <div id="preview-modules" style="margin: 2rem 0; text-align: left; position: relative; padding-left: 20px;">
+                    <!-- Filled by JS -->
+                </div>
+                
+                <button id="confirm-btn" class="btn btn-primary" style="width: 100%; padding: 1.2rem; font-size: 1.2rem; font-weight: 600; background: var(--success, #10b981); border: none; box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2);">
+                    Confirm & Start Studying <i class="fa-solid fa-flag-checkered" style="margin-left: 8px;"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<style>
+    .suggestion-badge {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        padding: 0.4rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .suggestion-badge:hover {
+        background: rgba(0, 240, 255, 0.1);
+        color: var(--primary);
+        border-color: var(--primary);
+    }
+    #roadmap-topic:focus, #roadmap-duration:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 4px rgba(0, 240, 255, 0.1);
+        outline: none;
+    }
+    #generate-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 15px 25px rgba(0, 240, 255, 0.3) !important;
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    
+    .timeline-item {
+        position: relative;
+        padding-bottom: 1.5rem;
+    }
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: -20px;
+        top: 8px;
+        bottom: -8px;
+        width: 2px;
+        background: var(--glass-border);
+    }
+    .timeline-item:last-child::before {
+        display: none;
+    }
+    .timeline-dot {
+        position: absolute;
+        left: -24px;
+        top: 8px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--primary);
+        box-shadow: 0 0 10px var(--primary);
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const genBtn = document.getElementById('generate-btn');
+        const topicInput = document.getElementById('roadmap-topic');
+        const durationInput = document.getElementById('roadmap-duration');
+        const loading = document.getElementById('loading-indicator');
+        const previewSection = document.getElementById('preview-section');
+        const previewTitle = document.getElementById('preview-title');
+        const previewModules = document.getElementById('preview-modules');
+        const confirmBtn = document.getElementById('confirm-btn');
+        
+        let generatedRoadmap = null;
+
+        genBtn.addEventListener('click', async () => {
+            if(!topicInput.value.trim()) return;
+            
+            genBtn.style.display = 'none';
+            loading.style.display = 'block';
+            previewSection.style.display = 'none';
+            
+            try {
+                const res = await fetch('/api/roadmap/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        topic: topicInput.value,
+                        duration: durationInput.value.trim() || '1 month'
+                    })
+                });
+                const data = await res.json();
+                generatedRoadmap = data;
+                
+                loading.style.display = 'none';
+                genBtn.style.display = 'block';
+                genBtn.textContent = 'Regenerate Roadmap';
+                
+                previewTitle.textContent = data.title;
+                previewModules.innerHTML = data.modules.map(m => `
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div style="background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); padding: 1.5rem; border-radius: 16px;">
+                            <h3 style="margin-top: 0; margin-bottom: 0.5rem; color: var(--text-main); font-size: 1.3rem;">${m.title}</h3>
+                            <div style="display: flex; gap: 1rem; font-size: 0.9rem; color: var(--text-muted);">
+                                <span><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> ${m.weeks.length} Weeks</span>
+                                <span><i class="fa-solid fa-list-check" style="color: var(--secondary);"></i> ${m.weeks.reduce((acc, w) => acc + w.tasks.length, 0)} Tasks</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                previewSection.style.display = 'block';
+                
+            } catch(e) {
+                console.error(e);
+                loading.style.display = 'none';
+                genBtn.style.display = 'block';
+                alert('Error generating roadmap.');
+            }
+        });
+        
+        confirmBtn.addEventListener('click', async () => {
+            if(!generatedRoadmap) return;
+            
+            confirmBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Confirming...';
+            
+            try {
+                const res = await fetch('/api/roadmap/confirm', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({roadmap: generatedRoadmap})
+                });
+                const data = await res.json();
+                if(data.success) {
+                    window.location.href = data.redirect;
+                }
+            } catch(e) {
+                console.error(e);
+                confirmBtn.textContent = 'Confirm & Start Studying';
+                alert('Error confirming roadmap.');
+            }
+        });
+    });
+</script>
+{% endblock %}

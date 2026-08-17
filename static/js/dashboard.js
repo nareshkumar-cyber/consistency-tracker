@@ -1,262 +1,678 @@
-document.addEventListener('DOMContentLoaded', async () => {
+"use strict";
+/**
+ * Consistency Tracker — Dashboard TypeScript Module
+ * Handles: Habits CRUD, Stats, Heatmap, Chart, Modals,
+ *          Chatbot, AI features, Voice tracker, Schedule.
+ */
+// ────────────────────────────────────────────────
+//  Global Dashboard State
+// ────────────────────────────────────────────────
+const _win = window;
+_win.allHabitsData = [];
+_win.currentFilter = "all";
+_win.searchQuery = "";
+const getWin = () => _win;
+let chartInstance = null;
+// ────────────────────────────────────────────────
+//  Initialisation
+// ────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", async () => {
+    // Fire data fetches in parallel
     const habitsPromise = loadHabits();
     const statsPromise = loadStats();
-
-    // Modal logic
-    const modal = document.getElementById('add-modal');
-    const openBtn = document.getElementById('open-add-modal');
-    const closeBtn = document.getElementById('close-modal');
-    const saveBtn = document.getElementById('save-habit-btn');
-
-    if(openBtn) openBtn.addEventListener('click', () => modal.style.display = 'flex');
-    if(closeBtn) closeBtn.addEventListener('click', () => modal.style.display = 'none');
-    
-    if(saveBtn) {
-        saveBtn.addEventListener('click', async () => {
-            const nameInput = document.getElementById('new-habit-name');
-            const scheduleInput = document.getElementById('habit-schedule');
-            const startInput = document.getElementById('work-start');
-            const endInput = document.getElementById('work-end');
-            
-            const name = nameInput.value.trim();
-            const schedule_time = scheduleInput ? scheduleInput.value : 'Anytime';
-            const start_date = startInput && startInput.value ? startInput.value : null;
-            const end_date = endInput && endInput.value ? endInput.value : null;
-            
-            if (!name) return;
-            
+    loadHeatmap();
+    initWidgets();
+    // ── Add Habit Modal ──
+    const modal = document.getElementById("add-modal");
+    const openBtn = document.getElementById("open-add-modal");
+    const openBtn2 = document.getElementById("open-add-modal-2");
+    const closeBtn = document.getElementById("close-modal");
+    const saveBtn = document.getElementById("save-habit-btn");
+    if (openBtn && modal)
+        openBtn.addEventListener("click", () => (modal.style.display = "flex"));
+    if (openBtn2 && modal)
+        openBtn2.addEventListener("click", () => (modal.style.display = "flex"));
+    if (closeBtn && modal)
+        closeBtn.addEventListener("click", () => (modal.style.display = "none"));
+    if (saveBtn) {
+        saveBtn.addEventListener("click", async () => {
+            const nameInput = document.getElementById("new-habit-name");
+            const scheduleInput = document.getElementById("habit-schedule");
+            const startTimeInput = document.getElementById("habit-start-time");
+            const endTimeInput = document.getElementById("habit-end-time");
+            const startInput = document.getElementById("work-start");
+            const endInput = document.getElementById("work-end");
+            const name = nameInput?.value.trim() ?? "";
+            const schedule_time = scheduleInput?.value ?? "Anytime";
+            const start_time = startTimeInput?.value || null;
+            const end_time = endTimeInput?.value || null;
+            const start_date = startInput?.value || null;
+            const end_date = endInput?.value || null;
+            if (!name)
+                return;
             saveBtn.disabled = true;
             try {
-                const res = await fetch('/api/habits', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, schedule_time, start_date, end_date })
+                const res = await fetch("/api/habits", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name, schedule_time, start_time, end_time, start_date, end_date }),
                 });
                 if (res.ok) {
-                    nameInput.value = '';
-                    if(scheduleInput) scheduleInput.value = 'Anytime';
-                    if(startInput) startInput.value = '';
-                    if(endInput) endInput.value = '';
-                    modal.style.display = 'none';
-                    loadHabits();
-                    loadStats();
+                    if (nameInput)
+                        nameInput.value = "";
+                    if (scheduleInput)
+                        scheduleInput.value = "Anytime";
+                    if (startTimeInput)
+                        startTimeInput.value = "";
+                    if (endTimeInput)
+                        endTimeInput.value = "";
+                    if (startInput)
+                        startInput.value = "";
+                    if (endInput)
+                        endInput.value = "";
+                    if (modal)
+                        modal.style.display = "none";
+                    await loadHabits();
+                    await loadStats();
+                    showNotification(`✨ Habit "${name}" launched successfully!`);
                 }
-            } catch (e) {
+            }
+            catch (e) {
                 console.error(e);
-            } finally {
+            }
+            finally {
                 saveBtn.disabled = false;
             }
         });
     }
-
-    const exportBtn = document.getElementById('export-btn');
-    if(exportBtn) {
-        exportBtn.addEventListener('click', (e) => {
+    // ── Export Report ──
+    const exportBtn = document.getElementById("export-btn");
+    if (exportBtn) {
+        exportBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            window.location.href = '/api/report';
+            window.location.href = "/api/report";
         });
     }
-
-    const closeToastBtn = document.getElementById('close-toast');
+    // ── Toast close ──
+    const closeToastBtn = document.getElementById("close-toast");
     if (closeToastBtn) {
-        closeToastBtn.addEventListener('click', () => {
-            document.getElementById('toast-notification').style.display = 'none';
+        closeToastBtn.addEventListener("click", () => {
+            const toast = document.getElementById("toast-notification");
+            if (toast)
+                toast.style.display = "none";
         });
     }
-
-    const habits = await habitsPromise;
-    const stats = await statsPromise;
-
+    // ── Filter Tabs ──
+    const filterTabs = document.querySelectorAll(".filter-tab");
+    filterTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+            filterTabs.forEach((t) => t.classList.remove("active"));
+            tab.classList.add("active");
+            _win.currentFilter = tab.dataset.filter ?? "all";
+            renderFilteredHabits();
+        });
+    });
+    // ── Realtime Search ──
+    const searchInput = document.getElementById("habit-search-input");
+    if (searchInput) {
+        searchInput.addEventListener("input", (e) => {
+            _win.searchQuery = e.target.value.toLowerCase().trim();
+            renderFilteredHabits();
+        });
+    }
+    // ── AI Habit Generator ──
+    initAiHabitGenerator();
+    // ── AI Coach ──
+    initAiCoach();
+    // ── Chatbot ──
+    initChatbot();
+    // ── Streak Notification ──
+    const [habits, stats] = await Promise.all([habitsPromise, statsPromise]);
     if (habits && stats && habits.length > 0) {
-        let isAnyCompletedToday = false;
-        habits.forEach(h => { if (h.completed_today) isAnyCompletedToday = true; });
-        
-        if (!isAnyCompletedToday) {
-            const toast = document.getElementById('toast-notification');
-            const toastMsg = document.getElementById('toast-message');
-            if (toast && toastMsg) {
-                if (stats.current_streak > 0) {
-                    toastMsg.textContent = `Don't break your ${stats.current_streak}-day streak! Mark a habit done. 🔥`;
-                    toast.style.display = 'flex';
-                } else if (stats.total_completed > 0) {
-                    toastMsg.textContent = `Time to start a new streak! You got this! 🚀`;
-                    toast.style.display = 'flex';
-                }
-            }
+        const anyCompletedToday = habits.some((h) => h.completed_today);
+        if (!anyCompletedToday && stats.current_streak > 0) {
+            showNotification(`Don't break your ${stats.current_streak}-day streak! Mark a habit done today. 🔥`);
         }
     }
 });
-
-async function loadHabits() {
-    const container = document.getElementById('habits-container');
-    if(!container) return;
-    
-    try {
-        const res = await fetch('/api/habits');
-        if (!res.ok) throw new Error('Failed to fetch');
-        const habits = await res.json();
-        
-        container.innerHTML = '';
-        if (habits.length === 0) {
-            container.innerHTML = '<p class="text-muted" style="text-align: center; padding: 2rem;">No habits yet. Click + to add one!</p>';
-            return habits;
-        }
-        
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if(entry.isIntersecting) {
-                    entry.target.classList.add('in-view');
-                }
-            });
-        }, { threshold: 0.1 });
-
-        habits.forEach((habit, index) => {
-            const div = document.createElement('div');
-            div.className = 'habit-item scroll-animate';
-            if (index < 5) {
-                div.style.transitionDelay = `${index * 0.1}s`;
-                setTimeout(() => div.classList.add('in-view'), 100);
-            } else {
-                observer.observe(div);
+// ────────────────────────────────────────────────
+//  AI Habit Generator Modal
+// ────────────────────────────────────────────────
+function initAiHabitGenerator() {
+    const aiGenModal = document.getElementById("ai-habit-gen-modal");
+    const closeAiGenModalBtn = document.getElementById("close-ai-gen-modal");
+    const triggerAiGenBtn = document.getElementById("trigger-ai-gen-btn");
+    const aiGoalInput = document.getElementById("ai-goal-input");
+    const aiGenPreviewBox = document.getElementById("ai-gen-preview-box");
+    const aiGenHabitsList = document.getElementById("ai-gen-habits-list");
+    document.querySelectorAll(".open-ai-gen-trigger").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (aiGenModal) {
+                aiGenModal.style.display = "flex";
+                if (aiGenPreviewBox)
+                    aiGenPreviewBox.style.display = "none";
             }
-            
-            const isDone = habit.completed_today;
-            
-            const scheduleBadge = habit.schedule_time 
-                ? `<span class="schedule-badge">${habit.schedule_time}</span>` 
-                : '';
-                
-            let progressHtml = '';
-            if (habit.progress !== undefined && habit.progress !== null) {
-                progressHtml = `
-                    <div style="margin-top: 15px; width: 100%;">
-                        <div style="display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted); margin-bottom: 8px;">
-                            <span style="font-weight: 500; color: var(--text-main);">${habit.progress}% Completed</span>
-                            <span style="color: var(--orange);">${habit.days_remaining} days remaining</span>
-                        </div>
-                        <div style="width: 100%; height: 8px; background: rgba(0,0,0,0.05); border-radius: 4px; overflow: hidden; position: relative;">
-                            <div style="width: ${habit.progress}%; height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary), var(--purple)); border-radius: 4px; transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);"></div>
-                        </div>
-                    </div>
-                `;
-            }
-                
-            div.innerHTML = `
-                <div class="habit-info" style="flex: 1; padding-right: 30px; cursor: pointer;">
-                    <div style="display: flex; align-items: center; margin-bottom: 8px;">
-                        <h3 style="margin: 0; margin-right: 15px;">${habit.name}</h3>
-                        ${scheduleBadge}
-                    </div>
-                    ${progressHtml}
-                </div>
-                <button class="mark-btn ${isDone ? 'done' : ''}" data-id="${habit.id}" style="flex-shrink: 0;">
-                    <i class="fa-solid ${isDone ? 'fa-check' : 'fa-circle'}"></i>
-                </button>
-            `;
-            
-            div.querySelector('.habit-info').addEventListener('click', () => {
-                window.location.href = '/habit/' + habit.id;
-            });
-            
-            div.querySelector('.mark-btn').addEventListener('click', async (e) => {
-                const btn = e.currentTarget;
-                btn.disabled = true;
-                const id = btn.dataset.id;
-                
-                try {
-                    const markRes = await fetch(`/api/habits/${id}/mark`, { method: 'POST' });
-                    if (markRes.ok) {
-                        const data = await markRes.json();
-                        if (data.completed) {
-                            btn.classList.add('done');
-                            btn.innerHTML = '<i class="fa-solid fa-check"></i>';
-                        } else {
-                            btn.classList.remove('done');
-                            btn.innerHTML = '<i class="fa-solid fa-circle"></i>';
-                        }
-                        loadStats(); // Update stats
-                    }
-                } catch (err) {
-                    console.error(err);
-                } finally {
-                    btn.disabled = false;
-                }
-            });
-            
-            container.appendChild(div);
         });
-        return habits;
-    } catch (e) {
-        container.innerHTML = '<p class="text-red" style="text-align:center;">Error loading habits. Check Database connection.</p>';
+    });
+    if (closeAiGenModalBtn && aiGenModal) {
+        closeAiGenModalBtn.addEventListener("click", () => {
+            aiGenModal.style.display = "none";
+            if (aiGenPreviewBox)
+                aiGenPreviewBox.style.display = "none";
+        });
+    }
+    document.querySelectorAll(".preset-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            document.querySelectorAll(".preset-chip").forEach((c) => c.classList.remove("active"));
+            chip.classList.add("active");
+            if (aiGoalInput) {
+                aiGoalInput.value = chip.dataset.goal ?? "";
+                aiGoalInput.focus();
+            }
+        });
+    });
+    if (triggerAiGenBtn) {
+        triggerAiGenBtn.addEventListener("click", async () => {
+            const goal = aiGoalInput?.value.trim() ?? "";
+            if (!goal)
+                return;
+            triggerAiGenBtn.disabled = true;
+            triggerAiGenBtn.innerHTML =
+                '<i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Generating 3 AI Habits...';
+            try {
+                const res = await fetch("/api/ai/generate-habits", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ goal }),
+                });
+                const data = await res.json();
+                if (res.ok && data.success && data.habits) {
+                    if (aiGenPreviewBox && aiGenHabitsList) {
+                        aiGenHabitsList.innerHTML = data.habits
+                            .map((h) => `
+              <li>
+                <span><i class="fa-solid fa-sparkles text-gradient"></i> ${h.name}</span>
+                <span class="schedule-pill pill-${(h.schedule_time || "anytime").toLowerCase()}">${h.schedule_time || "Anytime"}</span>
+              </li>`)
+                            .join("");
+                        aiGenPreviewBox.style.display = "block";
+                    }
+                    showNotification(`✨ 3 custom habits for "${goal}" added to Action Plan!`);
+                    await loadHabits();
+                    await loadStats();
+                    setTimeout(() => {
+                        if (aiGenModal)
+                            aiGenModal.style.display = "none";
+                        if (aiGoalInput)
+                            aiGoalInput.value = "";
+                    }, 2500);
+                }
+            }
+            catch (e) {
+                console.error(e);
+            }
+            finally {
+                triggerAiGenBtn.disabled = false;
+                triggerAiGenBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Habits with AI';
+            }
+        });
+    }
+}
+// ────────────────────────────────────────────────
+//  AI Coach Modal
+// ────────────────────────────────────────────────
+function initAiCoach() {
+    const aiCoachModal = document.getElementById("ai-coach-modal");
+    const closeAiCoachModalBtn = document.getElementById("close-ai-coach-modal");
+    const triggerAiCoachBtn = document.getElementById("trigger-ai-coach-btn");
+    const aiCoachQuestionInput = document.getElementById("ai-coach-question-input");
+    const aiCoachResultBox = document.getElementById("ai-coach-result-box");
+    document.querySelectorAll(".open-ai-coach-trigger").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (aiCoachModal)
+                aiCoachModal.style.display = "flex";
+        });
+    });
+    if (closeAiCoachModalBtn && aiCoachModal) {
+        closeAiCoachModalBtn.addEventListener("click", () => (aiCoachModal.style.display = "none"));
+    }
+    document.querySelectorAll(".preset-coach-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            document.querySelectorAll(".preset-coach-chip").forEach((c) => c.classList.remove("active"));
+            chip.classList.add("active");
+            if (aiCoachQuestionInput) {
+                aiCoachQuestionInput.value = chip.dataset.question ?? "";
+                aiCoachQuestionInput.focus();
+            }
+        });
+    });
+    if (triggerAiCoachBtn) {
+        triggerAiCoachBtn.addEventListener("click", async () => {
+            const question = aiCoachQuestionInput?.value.trim() ?? "";
+            triggerAiCoachBtn.disabled = true;
+            triggerAiCoachBtn.innerHTML =
+                '<i class="fa-solid fa-brain fa-spin"></i> Consulting AI Coach...';
+            try {
+                const res = await fetch("/api/ai/coach-advice", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ question }),
+                });
+                const data = await res.json();
+                if (res.ok && data.advice && aiCoachResultBox) {
+                    aiCoachResultBox.style.display = "block";
+                    aiCoachResultBox.innerHTML = `<strong><i class="fa-solid fa-quote-left text-violet"></i> AI Coach Advice:</strong><br><br>${data.advice.replace(/\n/g, "<br>")}`;
+                }
+            }
+            catch (e) {
+                console.error(e);
+            }
+            finally {
+                triggerAiCoachBtn.disabled = false;
+                triggerAiCoachBtn.innerHTML =
+                    '<i class="fa-solid fa-brain"></i> Get Instant Coaching Advice';
+            }
+        });
+    }
+}
+// ────────────────────────────────────────────────
+//  Chatbot
+// ────────────────────────────────────────────────
+function initChatbot() {
+    const chatbotToggle = document.getElementById("chatbot-toggle");
+    const chatbotWindow = document.getElementById("chatbot-window");
+    const closeChatbot = document.getElementById("close-chatbot");
+    const chatbotSend = document.getElementById("chatbot-send");
+    const chatbotInput = document.getElementById("chatbot-input");
+    const chatbotMessages = document.getElementById("chatbot-messages");
+    if (chatbotToggle && chatbotWindow) {
+        chatbotToggle.addEventListener("click", () => {
+            chatbotWindow.style.display =
+                chatbotWindow.style.display === "none" || chatbotWindow.style.display === ""
+                    ? "flex"
+                    : "none";
+        });
+    }
+    if (closeChatbot && chatbotWindow) {
+        closeChatbot.addEventListener("click", () => (chatbotWindow.style.display = "none"));
+    }
+    async function sendChatMessage() {
+        if (!chatbotInput || !chatbotMessages)
+            return;
+        const text = chatbotInput.value.trim();
+        if (!text)
+            return;
+        const userMsgDiv = document.createElement("div");
+        userMsgDiv.className = "message user-message";
+        userMsgDiv.textContent = text;
+        chatbotMessages.appendChild(userMsgDiv);
+        chatbotInput.value = "";
+        chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+        const aiMsgDiv = document.createElement("div");
+        aiMsgDiv.className = "message ai-message";
+        aiMsgDiv.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i>';
+        chatbotMessages.appendChild(aiMsgDiv);
+        chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+        try {
+            const res = await fetch("/api/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: text }),
+            });
+            const data = await res.json();
+            aiMsgDiv.textContent =
+                res.ok && data.response
+                    ? data.response
+                    : "Stay focused and keep taking small steps today!";
+        }
+        catch {
+            aiMsgDiv.textContent = "Consistency is built step by step. Keep going!";
+        }
+        chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+    }
+    if (chatbotSend)
+        chatbotSend.addEventListener("click", sendChatMessage);
+    if (chatbotInput) {
+        chatbotInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter")
+                sendChatMessage();
+        });
+    }
+}
+// ────────────────────────────────────────────────
+//  Load Habits
+// ────────────────────────────────────────────────
+async function loadHabits() {
+    const container = document.getElementById("habits-container");
+    if (!container)
+        return null;
+    try {
+        const res = await fetch("/api/habits");
+        if (!res.ok)
+            throw new Error("Failed to fetch habits");
+        const habits = await res.json();
+        _win.allHabitsData = habits ?? [];
+        updateTabCounts(_win.allHabitsData);
+        renderFilteredHabits();
+        if (typeof updateSchedule === "function") {
+            updateSchedule(_win.allHabitsData);
+        }
+        return _win.allHabitsData;
+    }
+    catch (e) {
+        container.innerHTML = `
+      <div class="empty-state-card">
+        <i class="fa-solid fa-circle-exclamation empty-state-icon"></i>
+        <p style="color: var(--text-muted);">Unable to load habits right now. Click + to add a new habit!</p>
+      </div>
+    `;
         console.error(e);
         return null;
     }
 }
-
-let chartInstance = null;
-
+// ────────────────────────────────────────────────
+//  Tab Count Badges
+// ────────────────────────────────────────────────
+function updateTabCounts(habits) {
+    let countAll = habits.length;
+    let countMorning = 0;
+    let countAfternoon = 0;
+    let countEvening = 0;
+    let countCompleted = 0;
+    habits.forEach((h) => {
+        const sched = (h.schedule_time ?? "").toLowerCase();
+        if (sched === "morning")
+            countMorning++;
+        else if (sched === "afternoon")
+            countAfternoon++;
+        else if (sched === "evening")
+            countEvening++;
+        if (h.completed_today)
+            countCompleted++;
+    });
+    const setBadge = (id, count) => {
+        const el = document.getElementById(id);
+        if (el)
+            el.textContent = String(count);
+    };
+    setBadge("badge-count-all", countAll);
+    setBadge("badge-count-morning", countMorning);
+    setBadge("badge-count-afternoon", countAfternoon);
+    setBadge("badge-count-evening", countEvening);
+    setBadge("badge-count-completed", countCompleted);
+}
+// ────────────────────────────────────────────────
+//  Render Filtered Habits
+// ────────────────────────────────────────────────
+function renderFilteredHabits() {
+    const container = document.getElementById("habits-container");
+    if (!container)
+        return;
+    const habits = _win.allHabitsData;
+    const filter = _win.currentFilter;
+    const query = _win.searchQuery;
+    const filtered = habits.filter((h) => {
+        const sched = (h.schedule_time ?? "anytime").toLowerCase();
+        let matchesTab = true;
+        if (filter === "completed") {
+            matchesTab = !!h.completed_today;
+        }
+        else if (filter !== "all") {
+            matchesTab = sched === filter.toLowerCase();
+        }
+        const matchesSearch = query
+            ? h.name.toLowerCase().includes(query) || sched.includes(query)
+            : true;
+        return matchesTab && matchesSearch;
+    });
+    container.innerHTML = "";
+    if (filtered.length === 0) {
+        container.innerHTML = `
+      <div class="empty-state-card">
+        <i class="fa-solid fa-folder-open empty-state-icon"></i>
+        <p>No habits found matching your filter. Click <strong>+ Add Habit</strong> to create one!</p>
+      </div>
+    `;
+        return;
+    }
+    filtered.forEach((habit) => {
+        const div = document.createElement("div");
+        const isDone = habit.completed_today;
+        div.className = `habit-card-item ${isDone ? "completed" : ""}`;
+        const schedLower = (habit.schedule_time ?? "").toLowerCase();
+        let schedulePillIcon = "fa-clock";
+        let pillClass = "pill-anytime";
+        if (schedLower === "morning") {
+            schedulePillIcon = "fa-sun";
+            pillClass = "pill-morning";
+        }
+        else if (schedLower === "afternoon") {
+            schedulePillIcon = "fa-cloud-sun";
+            pillClass = "pill-afternoon";
+        }
+        else if (schedLower === "evening") {
+            schedulePillIcon = "fa-moon";
+            pillClass = "pill-evening";
+        }
+        const scheduleBadge = habit.schedule_time
+            ? `<span class="schedule-pill ${pillClass}"><i class="fa-solid ${schedulePillIcon}"></i> ${habit.schedule_time}</span>`
+            : "";
+        let timeBadge = "";
+        if (habit.start_time) {
+            const formattedStart = formatTime12h(habit.start_time);
+            if (habit.end_time) {
+                const formattedEnd = formatTime12h(habit.end_time);
+                const dur = calculateTimeDuration(habit.start_time, habit.end_time);
+                timeBadge = `<span class="time-range-badge" style="font-size:0.75rem; color:var(--text-muted);"><i class="fa-regular fa-clock text-cyan"></i> ${formattedStart} - ${formattedEnd}${dur ? ` (${dur})` : ""}</span>`;
+            }
+            else {
+                timeBadge = `<span class="time-range-badge" style="font-size:0.75rem; color:var(--text-muted);"><i class="fa-regular fa-clock text-cyan"></i> ${formattedStart}</span>`;
+            }
+        }
+        let progressHtml = "";
+        if (habit.progress !== undefined && habit.progress !== null) {
+            progressHtml = `
+        <div style="margin-top: 6px; width: 100%; max-width: 320px;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 3px;">
+            <span>Progress: ${habit.progress}%</span>
+            <span style="color: var(--orange);">${habit.days_remaining} days left</span>
+          </div>
+          <div class="habit-progress-bar-sm" style="width: 100%;">
+            <div class="habit-progress-fill-sm" style="width: ${habit.progress}%;"></div>
+          </div>
+        </div>`;
+        }
+        const completionsCount = habit.total_completions ?? 0;
+        const streakBadge = completionsCount > 0
+            ? `<span style="font-size:0.75rem; color:var(--primary); font-weight:600;"><i class="fa-solid fa-fire text-orange"></i> ${completionsCount} done</span>`
+            : "";
+        const isWorkout = habit.name.toLowerCase().includes("workout");
+        const detailUrl = isWorkout ? `/workout/${habit.id}` : `/tracker/${habit.id}`;
+        div.innerHTML = `
+      <div class="habit-main-col">
+        <button class="habit-check-btn ${isDone ? "checked" : ""}" data-id="${habit.id}" title="${isDone ? "Mark Incomplete" : "Mark Complete"}">
+          <i class="fa-solid fa-check"></i>
+        </button>
+        <div class="habit-details-col" style="cursor: pointer;">
+          <div class="habit-title-row">
+            <h3 class="habit-name">${habit.name}</h3>
+            ${scheduleBadge}
+            ${streakBadge}
+          </div>
+          <div class="habit-meta-row">${timeBadge}</div>
+          ${progressHtml}
+        </div>
+      </div>
+      <div class="habit-action-btns">
+        <a href="${detailUrl}" class="btn-icon-subtle" title="Open Focus Room">
+          <i class="fa-solid fa-arrow-right"></i>
+        </a>
+        <button class="btn-icon-subtle delete delete-habit-btn" data-id="${habit.id}" data-name="${habit.name}" title="Delete Habit">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>`;
+        // Navigate to detail on card click
+        div.querySelector(".habit-details-col")?.addEventListener("click", () => {
+            window.location.href = detailUrl;
+        });
+        // Mark complete/incomplete
+        div.querySelector(".habit-check-btn")?.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            const id = btn.dataset.id;
+            try {
+                const markRes = await fetch(`/api/habits/${id}/mark`, { method: "POST" });
+                if (markRes.ok) {
+                    const data = await markRes.json();
+                    if (data.completed) {
+                        btn.classList.add("checked");
+                        div.classList.add("completed");
+                        showNotification(`🔥 Great job! Completed "${habit.name}"`);
+                    }
+                    else {
+                        btn.classList.remove("checked");
+                        div.classList.remove("completed");
+                    }
+                    await loadHabits();
+                    await loadStats();
+                }
+            }
+            catch (err) {
+                console.error(err);
+            }
+            finally {
+                btn.disabled = false;
+            }
+        });
+        // Delete habit
+        div.querySelector(".delete-habit-btn")?.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const btn = e.currentTarget;
+            const id = btn.dataset.id;
+            const name = btn.dataset.name ?? "habit";
+            if (!confirm(`Are you sure you want to delete "${name}"?`))
+                return;
+            btn.disabled = true;
+            div.style.transition = "all 0.3s ease";
+            div.style.opacity = "0";
+            try {
+                const delRes = await fetch(`/api/habits/${id}`, { method: "DELETE" });
+                if (delRes.ok) {
+                    showNotification(`🗑️ Habit "${name}" deleted.`);
+                    await loadHabits();
+                    await loadStats();
+                }
+            }
+            catch (err) {
+                console.error(err);
+                div.style.opacity = "1";
+            }
+            finally {
+                btn.disabled = false;
+            }
+        });
+        container.appendChild(div);
+    });
+}
+// ────────────────────────────────────────────────
+//  Load Stats & Chart
+// ────────────────────────────────────────────────
 async function loadStats() {
     try {
-        const res = await fetch('/api/stats');
-        if (!res.ok) return null;
+        const res = await fetch("/api/stats");
+        if (!res.ok)
+            return null;
         const stats = await res.json();
-        if(stats.error) return null;
-        
-        // Animate count up
-        animateValue("current-streak", 0, stats.current_streak, 1000, " days");
-        animateValue("longest-streak", 0, stats.longest_streak, 1000, " days");
-        animateValue("total-completed", 0, stats.total_completed, 1000, "");
-        if(stats.consistency_score !== undefined) {
-            animateValue("consistency-score", 0, stats.consistency_score, 1000, "%");
+        if (stats.error)
+            return null;
+        animateValue("current-streak", 0, stats.current_streak ?? 0, 800, "");
+        animateValue("longest-streak", 0, stats.longest_streak ?? 0, 800, "");
+        animateValue("total-completed", 0, stats.total_completed ?? 0, 800, "");
+        if (stats.consistency_score !== undefined) {
+            animateValue("consistency-score", 0, stats.consistency_score, 800, "%");
         }
-        
-        const aiBox = document.getElementById('ai-suggestion-text');
-        if(aiBox) aiBox.textContent = stats.ai_suggestion;
-        
-        updateBadges(stats.longest_streak);
+        const aiBox = document.getElementById("ai-suggestion-text");
+        if (aiBox)
+            aiBox.textContent = stats.ai_suggestion ?? "Keep up your consistency today!";
+        updateBadges(stats.current_streak ?? 0, stats.longest_streak ?? 0);
         updateChart(stats.weekly_progress);
         return stats;
-        
-    } catch (e) {
+    }
+    catch (e) {
         console.error("Stats Error:", e);
         return null;
     }
 }
-
-function updateBadges(longestStreak) {
-    if (longestStreak >= 7) document.getElementById('badge-7').classList.remove('locked');
-    if (longestStreak >= 30) document.getElementById('badge-30').classList.remove('locked');
-    if (longestStreak >= 100) document.getElementById('badge-100').classList.remove('locked');
+// ────────────────────────────────────────────────
+//  Badge Progress
+// ────────────────────────────────────────────────
+function updateBadges(currentStreak, longestStreak) {
+    const maxStreak = Math.max(currentStreak, longestStreak);
+    const badges = [
+        { id: "badge-7", target: 7 },
+        { id: "badge-30", target: 30 },
+        { id: "badge-100", target: 100 },
+    ];
+    badges.forEach(({ id, target }) => {
+        const el = document.getElementById(id);
+        if (!el)
+            return;
+        const fill = el.querySelector(".badge-progress-fill");
+        const count = el.querySelector(".badge-count");
+        const pct = Math.min(100, Math.round((maxStreak / target) * 100));
+        if (fill)
+            fill.style.width = `${pct}%`;
+        if (count)
+            count.textContent = `${Math.min(maxStreak, target)}/${target}`;
+        el.classList.toggle("locked", maxStreak < target);
+    });
 }
-
+// ────────────────────────────────────────────────
+//  Chart — Purple/Violet Palette
+// ────────────────────────────────────────────────
 function updateChart(progressData) {
-    if(!progressData) return;
-    const canvas = document.getElementById('progressChart');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const labels = progressData.map(d => d.date);
-    const data = progressData.map(d => d.count);
-    
+    if (!progressData)
+        return;
+    const canvas = (document.getElementById("weekly-chart") ??
+        document.getElementById("progressChart"));
+    if (!canvas)
+        return;
+    const ctx = canvas.getContext("2d");
+    const labels = progressData.map((d) => d.date);
+    const data = progressData.map((d) => d.count);
     if (chartInstance) {
         chartInstance.data.labels = labels;
         chartInstance.data.datasets[0].data = data;
         chartInstance.update();
         return;
     }
-    
-    Chart.defaults.color = '#a0aec0';
+    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+    gradient.addColorStop(0, "rgba(245, 158, 11, 0.45)");
+    gradient.addColorStop(1, "rgba(245, 158, 11, 0.0)");
+    Chart.defaults.color = "#a89f91";
     chartInstance = new Chart(ctx, {
-        type: 'bar',
+        type: "line",
         data: {
-            labels: labels,
-            datasets: [{
-                label: 'Habits Completed',
-                data: data,
-                backgroundColor: 'rgba(0, 240, 255, 0.7)',
-                borderColor: 'rgba(0, 240, 255, 1)',
-                borderWidth: 1,
-                borderRadius: 4
-            }]
+            labels,
+            datasets: [
+                {
+                    label: "Habits Completed",
+                    data,
+                    fill: true,
+                    backgroundColor: gradient,
+                    borderColor: "#f59e0b",
+                    borderWidth: 3,
+                    tension: 0.4,
+                    pointBackgroundColor: "#fbbf24",
+                    pointBorderColor: "#0c0b08",
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 8,
+                },
+            ],
         },
         options: {
             responsive: true,
@@ -264,32 +680,362 @@ function updateChart(progressData) {
             scales: {
                 y: {
                     beginAtZero: true,
-                    ticks: { stepSize: 1 }
-                }
+                    ticks: { stepSize: 1, color: "#a89f91" },
+                    grid: { color: "rgba(255, 255, 255, 0.04)" },
+                },
+                x: {
+                    ticks: { color: "#a89f91" },
+                    grid: { display: false },
+                },
             },
             plugins: {
-                legend: { display: false }
-            }
-        }
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: "rgba(12, 11, 8, 0.95)",
+                    titleColor: "#fef8ee",
+                    bodyColor: "#fbbf24",
+                    borderColor: "rgba(245, 158, 11, 0.40)",
+                    borderWidth: 1,
+                    padding: 12,
+                    displayColors: false,
+                },
+            },
+        },
     });
 }
-
+// ────────────────────────────────────────────────
+//  Animate Value (number counter)
+// ────────────────────────────────────────────────
 function animateValue(id, start, end, duration, suffix) {
+    const obj = document.getElementById(id);
+    if (!obj)
+        return;
     if (start === end) {
-        const el = document.getElementById(id);
-        if(el) el.textContent = end + suffix;
+        obj.textContent = end + suffix;
         return;
     }
-    const obj = document.getElementById(id);
-    if(!obj) return;
     let startTimestamp = null;
     const step = (timestamp) => {
-        if (!startTimestamp) startTimestamp = timestamp;
+        if (!startTimestamp)
+            startTimestamp = timestamp;
         const progress = Math.min((timestamp - startTimestamp) / duration, 1);
         obj.textContent = Math.floor(progress * (end - start) + start) + suffix;
-        if (progress < 1) {
-            window.requestAnimationFrame(step);
-        }
+        if (progress < 1)
+            requestAnimationFrame(step);
     };
-    window.requestAnimationFrame(step);
+    requestAnimationFrame(step);
 }
+// ────────────────────────────────────────────────
+//  Heatmap
+// ────────────────────────────────────────────────
+async function loadHeatmap() {
+    const container = (document.getElementById("heatmap-grid") ??
+        document.getElementById("heatmap-container"));
+    if (!container)
+        return;
+    try {
+        const res = await fetch("/api/heatmap");
+        if (!res.ok)
+            throw new Error("Heatmap failed");
+        const data = await res.json();
+        const today = new Date();
+        let cellsHtml = "";
+        for (let i = 29; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const dateStr = d.toISOString().split("T")[0];
+            const count = data[dateStr] ?? 0;
+            const level = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count === 3 ? 3 : 4;
+            const dayLabel = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+            cellsHtml += `<div class="heatmap-cell level-${level}" title="${count} habits completed on ${dayLabel}"></div>`;
+        }
+        container.innerHTML = `
+      <div class="heatmap-grid-cells">${cellsHtml}</div>
+      <div class="heatmap-legend">
+        <span>Less</span>
+        <div class="legend-box heatmap-cell level-0"></div>
+        <div class="legend-box heatmap-cell level-1"></div>
+        <div class="legend-box heatmap-cell level-2"></div>
+        <div class="legend-box heatmap-cell level-3"></div>
+        <div class="legend-box heatmap-cell level-4"></div>
+        <span>More</span>
+      </div>`;
+    }
+    catch (e) {
+        console.error("Heatmap Error:", e);
+        if (container)
+            container.innerHTML =
+                '<p class="text-muted" style="font-size:0.8rem; text-align:center;">Heatmap activity tracking ready.</p>';
+    }
+}
+// ────────────────────────────────────────────────
+//  Widget Init
+// ────────────────────────────────────────────────
+function initWidgets() {
+    const dateDisplay = document.getElementById("current-date");
+    if (dateDisplay) {
+        dateDisplay.textContent = new Date().toLocaleDateString("en-US", {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+        });
+    }
+}
+// ────────────────────────────────────────────────
+//  Time Utilities
+// ────────────────────────────────────────────────
+function formatTime12h(timeStr) {
+    if (!timeStr)
+        return "";
+    if (timeStr.includes("AM") || timeStr.includes("PM"))
+        return timeStr;
+    const parts = timeStr.split(":");
+    if (parts.length < 2)
+        return timeStr;
+    let hours = parseInt(parts[0], 10);
+    const minutes = parts[1];
+    const ampm = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    return `${hours < 10 ? "0" + hours : hours}:${minutes} ${ampm}`;
+}
+function calculateTimeDuration(startTimeStr, endTimeStr) {
+    if (!startTimeStr || !endTimeStr)
+        return "";
+    try {
+        const parseToMinutes = (t) => {
+            if (t.includes("AM") || t.includes("PM")) {
+                const parts = t.trim().split(" ");
+                const [h, m] = parts[0].split(":").map(Number);
+                let hrs = h;
+                if (parts[1] === "PM" && hrs < 12)
+                    hrs += 12;
+                if (parts[1] === "AM" && hrs === 12)
+                    hrs = 0;
+                return hrs * 60 + m;
+            }
+            const [h, m] = t.split(":").map(Number);
+            return h * 60 + m;
+        };
+        let diffMin = parseToMinutes(endTimeStr) - parseToMinutes(startTimeStr);
+        if (diffMin <= 0 || diffMin > 180)
+            diffMin = 45;
+        const hrs = Math.floor(diffMin / 60);
+        const mins = diffMin % 60;
+        if (hrs > 0 && mins > 0)
+            return `${hrs} hr ${mins} mins`;
+        if (hrs > 0)
+            return `${hrs} hr`;
+        return `${mins} mins`;
+    }
+    catch {
+        return "";
+    }
+}
+function updateSchedule(habits) {
+    const list = document.getElementById("schedule-list");
+    if (!list)
+        return;
+    if (!habits || habits.length === 0) {
+        list.innerHTML =
+            '<li style="text-align: center; color: var(--text-muted); padding: 1.5rem 0;"><i class="fa-solid fa-calendar-xmark text-muted"></i> No habits scheduled for today.</li>';
+        return;
+    }
+    const scheduleItems = habits.map((h) => {
+        let startTimeFormatted = "";
+        let endTimeFormatted = "";
+        let duration = "";
+        let sortKey = 9999;
+        if (h.start_time) {
+            startTimeFormatted = formatTime12h(h.start_time);
+            if (h.end_time) {
+                endTimeFormatted = formatTime12h(h.end_time);
+                duration = calculateTimeDuration(h.start_time, h.end_time);
+            }
+            const parts = h.start_time.split(":");
+            if (parts.length >= 2)
+                sortKey = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        }
+        else {
+            const slot = (h.schedule_time ?? "Anytime").toLowerCase();
+            if (slot === "morning") {
+                startTimeFormatted = "08:00 AM";
+                endTimeFormatted = "09:00 AM";
+                duration = "1 hr";
+                sortKey = 480;
+            }
+            else if (slot === "afternoon") {
+                startTimeFormatted = "02:00 PM";
+                endTimeFormatted = "03:00 PM";
+                duration = "1 hr";
+                sortKey = 840;
+            }
+            else if (slot === "evening") {
+                startTimeFormatted = "06:30 PM";
+                endTimeFormatted = "07:30 PM";
+                duration = "1 hr";
+                sortKey = 1110;
+            }
+            else {
+                startTimeFormatted = "Flexible";
+                sortKey = 9990;
+            }
+        }
+        return { ...h, startTimeFormatted, endTimeFormatted, duration, sortKey };
+    });
+    scheduleItems.sort((a, b) => a.sortKey - b.sortKey);
+    list.innerHTML = scheduleItems
+        .map((item) => {
+        const timeLabel = item.endTimeFormatted
+            ? `${item.startTimeFormatted} - ${item.endTimeFormatted}`
+            : item.startTimeFormatted;
+        const durationTag = item.duration
+            ? `<span class="schedule-duration-pill">${item.duration}</span>`
+            : "";
+        const schedLower = (item.schedule_time ?? "anytime").toLowerCase();
+        let pillClass = "pill-anytime";
+        if (schedLower === "morning")
+            pillClass = "pill-morning";
+        else if (schedLower === "afternoon")
+            pillClass = "pill-afternoon";
+        else if (schedLower === "evening")
+            pillClass = "pill-evening";
+        const isDone = item.completed_today;
+        return `
+        <li class="schedule-item-card ${isDone ? "completed-schedule-card" : ""}">
+          <div class="schedule-item-left">
+            <div class="schedule-time-badge">
+              <i class="fa-regular fa-clock text-cyan"></i>
+              <span class="schedule-time-text">${timeLabel}</span>
+              ${durationTag}
+            </div>
+            <div class="schedule-habit-title">
+              <h4>${item.name}</h4>
+              <span class="schedule-pill ${pillClass}">${item.schedule_time ?? "Anytime"}</span>
+            </div>
+          </div>
+          <div class="schedule-actions-right" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <button class="mark-btn ${isDone ? "done" : ""} schedule-mark-btn" data-id="${item.id}" title="${isDone ? "Mark Incomplete" : "Mark Completed"}">
+              <i class="fa-solid ${isDone ? "fa-check" : "fa-circle"}"></i>
+            </button>
+            <button class="delete-habit-btn schedule-delete-btn" data-id="${item.id}" data-name="${item.name}" title="Delete Habit">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </li>`;
+    })
+        .join("");
+    // Schedule mark buttons
+    list.querySelectorAll(".schedule-mark-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            btn.disabled = true;
+            try {
+                const markRes = await fetch(`/api/habits/${id}/mark`, { method: "POST" });
+                if (markRes.ok) {
+                    await loadHabits();
+                    await loadStats();
+                }
+            }
+            catch (err) {
+                console.error(err);
+            }
+            finally {
+                btn.disabled = false;
+            }
+        });
+    });
+    // Schedule delete buttons
+    list.querySelectorAll(".schedule-delete-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            const name = btn.dataset.name ?? "habit";
+            if (!confirm(`Are you sure you want to delete "${name}"?`))
+                return;
+            btn.disabled = true;
+            try {
+                const delRes = await fetch(`/api/habits/${id}`, { method: "DELETE" });
+                if (delRes.ok) {
+                    showNotification(`🗑️ Habit "${name}" deleted.`);
+                    await loadHabits();
+                    await loadStats();
+                }
+            }
+            catch (err) {
+                console.error(err);
+            }
+            finally {
+                btn.disabled = false;
+            }
+        });
+    });
+}
+// ────────────────────────────────────────────────
+//  Notification Toast
+// ────────────────────────────────────────────────
+function showNotification(message) {
+    const toast = document.getElementById("toast-notification");
+    const toastMsg = document.getElementById("toast-message");
+    if (toast && toastMsg) {
+        toastMsg.textContent = message;
+        toast.style.display = "flex";
+        setTimeout(() => { toast.style.display = "none"; }, 3500);
+    }
+}
+function showComingSoon(message) {
+    showNotification(message);
+}
+function filterCategory(category) {
+    showNotification(`Filtering view for ${category}...`);
+}
+const _w = window;
+_w.startVoiceTracker = function () {
+    const SpeechRecognition = _w.SpeechRecognition ?? _w.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        showNotification("🎙️ Voice Recognition requires Chrome or Edge browser.");
+        return;
+    }
+    try {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        showNotification("🎙️ Listening... Speak your habit (e.g. 'Read 20 pages')");
+        recognition.onresult = async (event) => {
+            const spokenText = event.results[0][0].transcript;
+            showNotification(`✨ Spoken: "${spokenText}". Saving habit...`);
+            try {
+                const res = await fetch("/api/habits", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: spokenText, schedule_time: "Anytime" }),
+                });
+                if (res.ok) {
+                    showNotification(`🎉 Habit "${spokenText}" created via Voice Tracker!`);
+                    await loadHabits();
+                    await loadStats();
+                }
+            }
+            catch (err) {
+                console.error(err);
+                showNotification("❌ Error saving voice habit.");
+            }
+        };
+        recognition.onerror = (event) => {
+            console.error("Speech error", event.error);
+            if (event.error === "not-allowed")
+                showNotification("⚠️ Microphone permission denied. Please allow microphone access!");
+            else if (event.error === "no-speech")
+                showNotification("🎙️ No speech detected. Click Voice Tracker again to retry!");
+            else
+                showNotification(`🎙️ Voice error: ${event.error}`);
+        };
+        recognition.start();
+    }
+    catch (e) {
+        console.error(e);
+        showNotification("🎙️ Could not start Voice Tracker.");
+    }
+};

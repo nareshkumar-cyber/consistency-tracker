@@ -1,0 +1,1555 @@
+{% extends "base.html" %}
+{% block title %}Study Room & Course Tracker - Consistency Tracker{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+    {% include 'sidebar.html' %}
+
+    <main class="dashboard-main" style="padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%;">
+        <!-- Top Navigation Header -->
+        <div class="top-nav glass" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem; border-radius: 16px; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h1 style="margin: 0; font-size: 1.8rem; display: flex; align-items: center; gap: 10px;">
+                    <i class="fa-solid fa-graduation-cap text-gradient"></i> Study Room & Course Tracker
+                </h1>
+                <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.95rem;">Select a course, track modules, and check off topics as you learn.</p>
+            </div>
+            
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+                    <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+                    <span id="theme-text-hero">Dark Golden Mode</span>
+                </button>
+                <!-- View Tabs Switcher -->
+                <div class="study-tabs" style="display: flex; gap: 8px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 12px; border: 1px solid var(--glass-border);">
+                    <button type="button" class="tab-btn active" id="tab-tracker-btn" onclick="switchStudyTab('tracker')">
+                        <i class="fa-solid fa-book-bookmark"></i> Course Tracker
+                    </button>
+                    <button type="button" class="tab-btn" id="tab-roadmap-btn" onclick="switchStudyTab('roadmap')">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Roadmap Generator
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- TAB 1: INTERACTIVE STUDY TRACKER -->
+        <div id="study-tracker-container" class="animate-up">
+            <!-- Overall Progress Card -->
+            <div class="glass study-header-card" style="padding: 2rem; border-radius: 20px; margin-bottom: 2rem; background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(6, 182, 212, 0.1)); border: 1px solid var(--glass-border); position: relative; overflow: hidden;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--primary); font-weight: 700;">Overall Mastery Progress</span>
+                        <h2 id="trackerHeaderTitle" style="font-size: 1.6rem; margin: 4px 0 0 0; color: var(--text-main);">Study Progress</h2>
+                    </div>
+                    <div class="progress-badge" style="background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(139, 92, 246, 0.4); padding: 6px 16px; border-radius: 20px; font-weight: 700; color: var(--primary);">
+                        <span id="progressText">0 / 0 topics completed</span>
+                    </div>
+                </div>
+                
+                <div class="progress-bar-wrap" style="background: rgba(255, 255, 255, 0.08); border-radius: 30px; height: 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <div id="progressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--emerald)); border-radius: 30px; transition: width 0.4s ease; box-shadow: 0 0 12px var(--primary-glow);"></div>
+                </div>
+            </div>
+
+            <!-- Course Selection & Input Section -->
+            <section class="glass course-section" style="padding: 1.8rem; border-radius: 16px; margin-bottom: 2rem; border: 1px solid var(--glass-border);">
+                <label for="courseName" style="display: block; font-weight: 600; margin-bottom: 10px; color: var(--text-main); font-size: 1rem;">
+                    <i class="fa-solid fa-magnifying-glass text-cyan" style="margin-right: 6px;"></i> Enter Course Name or Choose Preset
+                </label>
+                <div class="course-row" style="display: flex; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap;">
+                    <input type="text" id="courseName" placeholder="e.g. Python, AI, Cyber Security..." value="Python" class="input-field-modern" style="flex: 1; min-width: 220px; padding: 12px 16px; border-radius: 10px; font-size: 1rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); color: var(--text-main); outline: none;">
+                    <button type="button" class="btn btn-primary" id="loadCourseBtn" style="padding: 12px 24px; border-radius: 10px; font-weight: 600; background: var(--primary); color: #fff; border: none; cursor: pointer; transition: all 0.2s;">Load</button>
+                    <button type="button" class="btn btn-success" id="saveCourseBtn" style="padding: 12px 24px; border-radius: 10px; font-weight: 600; background: var(--emerald); color: #fff; border: none; cursor: pointer; transition: all 0.2s;">Save</button>
+                </div>
+
+                <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;">Preset Learning Curriculums:</div>
+                <div class="preset-chips" id="presetChips" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+            </section>
+
+            <!-- Course Modules Header Row -->
+            <div class="course-title-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 1.5rem;">
+                <h2 id="courseTitle" style="font-size: 1.4rem; color: var(--text-main); font-weight: 700;">Course Modules</h2>
+                <div class="title-btns" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-sm btn-success" id="addModuleBtn" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; background: var(--emerald); color: #fff; border: none; cursor: pointer;"><i class="fa-solid fa-plus"></i> Add Module</button>
+                    <button type="button" class="btn btn-sm btn-warning" id="resetBtn" style="padding: 8px 16px; border-radius: 8px; font-weight: 600; background: var(--gold); color: #fff; border: none; cursor: pointer;"><i class="fa-solid fa-rotate-left"></i> Reset Progress</button>
+                </div>
+            </div>
+
+            <!-- Modules List Container -->
+            <div id="moduleList"></div>
+            
+            <div id="noCourse" class="glass" style="text-align: center; color: var(--text-muted); padding: 40px; border-radius: 16px; font-style: italic; border: 1px dashed var(--glass-border);">
+                Load a course to start tracking your learning.
+            </div>
+
+            <!-- Actions Row -->
+            <div class="actions" style="display: flex; gap: 12px; margin-top: 2rem; justify-content: flex-end;">
+                <button type="button" class="btn btn-danger" id="deleteCourseBtn" style="padding: 10px 20px; border-radius: 8px; font-weight: 600; background: var(--red); color: #fff; border: none; cursor: pointer;"><i class="fa-solid fa-trash-can"></i> Delete Current Course</button>
+            </div>
+        </div>
+
+        <!-- TAB 2: AI ROADMAP GENERATOR -->
+        <div id="study-roadmap-container" style="display: none;" class="animate-up">
+            {% if roadmap %}
+            <!-- Existing Active Roadmap View -->
+            <div class="study-layout glass" style="border-radius: 20px; overflow: hidden; border: 1px solid var(--glass-border); margin-bottom: 2rem;">
+                <div style="display: grid; grid-template-columns: 280px 1fr; min-height: 600px;">
+                    <aside class="curriculum-sidebar" style="background: rgba(0,0,0,0.2); border-right: 1px solid var(--glass-border); padding: 1.8rem 1.2rem; display: flex; flex-direction: column;">
+                        <h3 class="sidebar-title" style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1.2rem;">AI ROADMAP CURRICULUM</h3>
+                        <nav class="module-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            {% for module in roadmap.modules %}
+                            <div class="module-item {% if loop.index == 1 %}active{% endif %}" data-target="module-{{ module.id }}" style="padding: 0.9rem 1rem; border-radius: 10px; cursor: pointer; transition: all 0.3s; font-weight: 500;">
+                                {{ module.title }}
+                            </div>
+                            {% endfor %}
+                        </nav>
+                        <div style="padding: 1rem 0; margin-top: auto; display: flex; flex-direction: column; gap: 8px;">
+                            <button type="button" id="import-active-roadmap-btn" class="btn btn-success" style="width: 100%; padding: 0.8rem; border-radius: 8px; font-weight: 600; background: var(--emerald); color: #fff; border: none; cursor: pointer;"><i class="fa-solid fa-file-import"></i> Add to Course Tracker</button>
+                            <a href="/study?new=true" class="btn btn-primary" style="width: 100%; text-align: center; display: block; padding: 0.8rem; border-radius: 8px; color: #fff; background: var(--primary); font-weight: 600; text-decoration: none;"><i class="fa-solid fa-wand-magic-sparkles"></i> New AI Roadmap</a>
+                        </div>
+                    </aside>
+
+                    <main class="study-main" style="padding: 2.5rem; overflow-y: auto;">
+                        <div class="study-header" style="margin-bottom: 2rem;">
+                            <span class="eyebrow" style="font-size: 0.85rem; color: var(--primary); text-transform: uppercase; letter-spacing: 2px; font-weight: 700;">ACTIVE LEARNING LOG</span>
+                            <h1 style="font-size: 2.2rem; font-weight: 800; margin: 0.4rem 0;">{{ roadmap.title }}</h1>
+                            <p class="subtitle" style="color: var(--text-muted); font-size: 1rem;">Check off tasks as you complete them.</p>
+                        </div>
+
+                        <div class="roadmap-content">
+                            {% for module in roadmap.modules %}
+                            {% set total_tasks = namespace(count=0) %}
+                            {% if module.weeks %}
+                                {% for week in module.weeks %}
+                                    {% set total_tasks.count = total_tasks.count + week.tasks|length %}
+                                {% endfor %}
+                            {% endif %}
+                            <div id="module-{{ module.id }}" class="module-section" style="{% if loop.index != 1 %}display: none;{% endif %}">
+                                <div class="module-header" style="margin-bottom: 1.5rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--glass-border);">
+                                    <h2 style="font-size: 1.6rem; margin: 0;">{{ module.title }} <span class="progress-stats" style="font-size: 1rem; color: var(--text-muted); font-weight: normal; margin-left: 1rem;">0 / {{ total_tasks.count }} tasks</span></h2>
+                                </div>
+                                
+                                {% for week in module.weeks %}
+                                <div class="week-section" style="margin-bottom: 2rem;">
+                                    <h4 class="week-title" style="font-size: 0.85rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.8rem;">{{ week.title }}</h4>
+                                    <div class="task-list" style="display: flex; flex-direction: column; gap: 0.6rem;">
+                                        {% for task in week.tasks %}
+                                        <label class="task-item" style="display: flex; align-items: flex-start; gap: 1rem; padding: 0.9rem; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 10px; cursor: pointer; transition: all 0.2s;">
+                                            <input type="checkbox" class="task-checkbox" data-task-id="{{ task.id }}" style="margin-top: 0.2rem; accent-color: var(--emerald); width: 18px; height: 18px;">
+                                            <span class="task-text" style="font-size: 1rem;">{{ task.title }}</span>
+                                        </label>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div style="padding: 2rem; text-align: center; color: var(--text-muted);">
+                                    <i>No tasks defined yet.</i>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </main>
+                </div>
+            </div>
+            {% else %}
+            <!-- AI Generator Form -->
+            <div class="glass animate-up" style="max-width: 750px; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px; border: 1px solid var(--glass-border);">
+                <i class="fa-solid fa-graduation-cap text-gradient" style="font-size: 3.5rem; margin-bottom: 1rem; display: inline-block;"></i>
+                <h2 style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-main);">What's your next learning goal?</h2>
+                <p style="color: var(--text-muted); margin-bottom: 2.5rem; font-size: 1.05rem;">Let our AI craft a personalized step-by-step learning journey for you.</p>
+                
+                <div style="text-align: left; margin-bottom: 1.5rem;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-main);">Topic to Master</label>
+                    <input type="text" id="roadmap-topic" class="input-field-modern" placeholder="e.g., Advanced Python, Digital Marketing, Quantum Computing..." style="width: 100%; font-size: 1.05rem; padding: 1rem 1.2rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 10px; color: var(--text-main);">
+                    <div style="margin-top: 0.8rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Full Stack Web Development'">Web Dev</span>
+                        <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Machine Learning'">Machine Learning</span>
+                        <span class="suggestion-badge" onclick="document.getElementById('roadmap-topic').value='Cyber Security'">Cyber Security</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: left; margin-bottom: 2.5rem;">
+                    <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-main);">Duration</label>
+                    <select id="roadmap-duration" class="input-field-modern" style="width: 100%; font-size: 1.05rem; padding: 1rem 1.2rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 10px; color: var(--text-main); cursor: pointer;">
+                        <option value="1 month">1 Month (Crash Course)</option>
+                        <option value="3 months">3 Months (Deep Dive)</option>
+                        <option value="6 months">6 Months (Mastery)</option>
+                    </select>
+                </div>
+                
+                <button id="generate-btn" class="btn btn-primary" style="width: 100%; padding: 1.1rem; font-size: 1.15rem; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--secondary)); border: none; border-radius: 12px; cursor: pointer; transition: transform 0.2s; box-shadow: 0 10px 20px rgba(139, 92, 246, 0.25);">
+                    Generate Magic Roadmap <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+                </button>
+                
+                <div id="loading-indicator" style="display: none; margin-top: 2rem;">
+                    <div class="loader" style="width: 40px; height: 40px; border: 4px solid rgba(139, 92, 246, 0.2); border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 1rem;"></div>
+                    <h3 style="color: var(--primary); margin-bottom: 0.25rem;">Designing your journey...</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Synthesizing optimal learning paths.</p>
+                </div>
+            </div>
+
+            <!-- Preview Section -->
+            <div id="preview-section" class="animate-up" style="display: none; margin-top: 2.5rem; max-width: 800px; margin-left: auto; margin-right: auto;">
+                <div class="glass" style="padding: 2.5rem; border-radius: 24px; position: relative; border: 1px solid var(--glass-border);">
+                    <div style="text-align: center; margin-bottom: 2rem;">
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald); padding: 0.5rem 1rem; font-size: 0.9rem; margin-bottom: 1rem; display: inline-block; border-radius: 20px; font-weight: 600;">Roadmap Ready</span>
+                        <h2 id="preview-title" style="font-size: 2rem; margin: 0; color: var(--text-main);"></h2>
+                    </div>
+                    
+                    <div id="preview-modules" style="margin: 2rem 0; text-align: left; position: relative; padding-left: 20px;"></div>
+                    
+                    <button id="confirm-btn" class="btn btn-primary" style="width: 100%; padding: 1.1rem; font-size: 1.15rem; font-weight: 700; background: var(--emerald); border: none; border-radius: 12px; cursor: pointer; box-shadow: 0 10px 20px rgba(16, 185, 129, 0.25);">
+                        Confirm & Add to Course Tracker <i class="fa-solid fa-file-import" style="margin-left: 8px;"></i>
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+
+<!-- Toast Feedback Banner -->
+<div class="toast" id="toast"></div>
+
+<!-- Custom CSS Styles -->
+<style>
+    .tab-btn {
+        padding: 8px 18px;
+        border-radius: 8px;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .tab-btn:hover {
+        color: var(--text-main);
+        background: rgba(255,255,255,0.05);
+    }
+    .tab-btn.active {
+        background: var(--primary);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }
+
+    .preset-chips .chip {
+        padding: 6px 14px;
+        border-radius: 20px;
+        border: 1px solid var(--glass-border);
+        background: rgba(255, 255, 255, 0.05);
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        color: var(--text-muted);
+        font-weight: 500;
+    }
+    .preset-chips .chip:hover {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+        transform: translateY(-1px);
+    }
+    .preset-chips .chip.active {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+        box-shadow: 0 4px 12px var(--primary-glow);
+    }
+
+    .module-card {
+        border: 1px solid var(--glass-border);
+        border-radius: 14px;
+        margin-bottom: 16px;
+        background: var(--card-bg);
+        overflow: hidden;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .module-card:hover {
+        border-color: rgba(139, 92, 246, 0.3);
+    }
+
+    .module-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 20px;
+        background: rgba(255, 255, 255, 0.03);
+        cursor: pointer;
+        user-select: none;
+    }
+    .module-header .toggle {
+        font-size: 14px;
+        color: var(--text-muted);
+        width: 20px;
+        transition: transform 0.2s ease;
+    }
+    .module-card.closed .module-header .toggle {
+        transform: rotate(-90deg);
+    }
+    .module-header .mod-name {
+        flex: 1;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+    .module-header .mod-progress {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--glass-border);
+        padding: 4px 12px;
+        border-radius: 20px;
+        white-space: nowrap;
+    }
+    .module-progress-bar {
+        height: 8px;
+        background: rgba(255, 255, 255, 0.08);
+        width: 120px;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+    .module-progress-bar > div {
+        height: 100%;
+        background: var(--emerald);
+        width: 0%;
+        border-radius: 20px;
+        transition: width 0.3s ease;
+    }
+    .module-body {
+        padding: 16px 20px;
+        border-top: 1px solid var(--glass-border);
+    }
+    .module-card.closed .module-body {
+        display: none;
+    }
+
+    /* Scroll List Container & Fade Gradients */
+    .scroll-list-container {
+        position: relative;
+        width: 100%;
+    }
+
+    .scroll-list {
+        max-height: 380px;
+        overflow-y: auto;
+        padding: 8px 4px;
+        border-radius: 10px;
+    }
+
+    .scroll-list::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .scroll-list::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 4px;
+    }
+
+    .scroll-list::-webkit-scrollbar-thumb {
+        background: rgba(139, 92, 246, 0.4);
+        border-radius: 4px;
+    }
+
+    .scroll-list::-webkit-scrollbar-thumb:hover {
+        background: var(--primary);
+    }
+
+    .top-gradient {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 35px;
+        background: linear-gradient(to bottom, rgba(18, 26, 43, 0.95), transparent);
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+        z-index: 5;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+    }
+
+    .bottom-gradient {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 45px;
+        background: linear-gradient(to top, rgba(18, 26, 43, 0.95), transparent);
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+        z-index: 5;
+        border-bottom-left-radius: 10px;
+        border-bottom-right-radius: 10px;
+    }
+
+    #moduleList .topic-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    #moduleList .topic-list li.animated-item {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        border: 1px solid var(--border-glass, rgba(245, 158, 11, 0.18));
+        border-radius: 14px;
+        margin-bottom: 10px;
+        background: var(--bg-card, rgba(24, 20, 15, 0.85));
+        color: var(--text-main, #fef8ee);
+        opacity: 0;
+        transform: scale(0.92) translateY(8px);
+        transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        will-change: opacity, transform;
+        cursor: pointer;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    #moduleList .topic-list li.animated-item:hover {
+        background: var(--bg-card-hover, rgba(36, 30, 22, 0.92));
+        border-color: var(--border-glass-hover, rgba(251, 191, 36, 0.45));
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    #moduleList .topic-list li.animated-item.in-view {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+
+    #moduleList .topic-list li.animated-item.selected {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.3)) !important;
+        border-color: var(--primary) !important;
+        box-shadow: 0 4px 18px var(--primary-glow);
+    }
+
+    #moduleList .topic-list li.done {
+        background: rgba(16, 185, 129, 0.12) !important;
+        border-color: rgba(16, 185, 129, 0.4) !important;
+    }
+
+
+    #moduleList .topic-list li input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: var(--emerald);
+        flex-shrink: 0;
+    }
+
+    #moduleList .topic-list li .topic-name {
+        flex: 1;
+        font-size: 0.95rem;
+        color: var(--text-main);
+        word-break: break-word;
+    }
+
+    #moduleList .topic-list li.done .topic-name {
+        text-decoration: line-through;
+        color: var(--text-muted);
+        opacity: 0.7;
+    }
+
+    #moduleList .topic-list li .del-btn {
+        background: none;
+        border: none;
+        color: var(--red);
+        font-size: 18px;
+        cursor: pointer;
+        padding: 2px 8px;
+        border-radius: 6px;
+        transition: background 0.2s;
+    }
+
+    #moduleList .topic-list li .del-btn:hover {
+        background: rgba(239, 68, 68, 0.15);
+    }
+
+    .add-topic-row {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+    .add-topic-row input {
+        flex: 1;
+        padding: 10px 14px;
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        font-size: 0.9rem;
+        background: rgba(0, 0, 0, 0.2);
+        color: var(--text-main);
+        outline: none;
+    }
+
+    .add-topic-row input:focus {
+        border-color: var(--emerald);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+    }
+
+    .toast {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--bg-dark);
+        color: var(--text-main);
+        padding: 12px 24px;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        border: 1px solid var(--primary);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+        z-index: 9999;
+    }
+    .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-10px);
+    }
+
+    .suggestion-badge {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        padding: 0.4rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .suggestion-badge:hover {
+        background: rgba(139, 92, 246, 0.15);
+        color: var(--primary);
+        border-color: var(--primary);
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+
+<!-- Study Tracker & AI Roadmap JavaScript Logic -->
+<script>
+function switchStudyTab(tab) {
+    const trackerContainer = document.getElementById('study-tracker-container');
+    const roadmapContainer = document.getElementById('study-roadmap-container');
+    const trackerBtn = document.getElementById('tab-tracker-btn');
+    const roadmapBtn = document.getElementById('tab-roadmap-btn');
+
+    if (tab === 'tracker') {
+        trackerContainer.style.display = 'block';
+        roadmapContainer.style.display = 'none';
+        trackerBtn.classList.add('active');
+        roadmapBtn.classList.remove('active');
+    } else {
+        trackerContainer.style.display = 'none';
+        roadmapContainer.style.display = 'block';
+        roadmapBtn.classList.add('active');
+        trackerBtn.classList.remove('active');
+    }
+}
+
+function setupScrollableAnimatedList(scrollList, topGrad, bottomGrad) {
+    function handleScroll() {
+        const scrollTop = scrollList.scrollTop;
+        const scrollHeight = scrollList.scrollHeight;
+        const clientHeight = scrollList.clientHeight;
+
+        topGrad.style.opacity = Math.min(scrollTop / 40, 1);
+        const bottomDistance = scrollHeight - (scrollTop + clientHeight);
+        bottomGrad.style.opacity = scrollHeight <= clientHeight ? 0 : Math.min(bottomDistance / 40, 1);
+    }
+
+    scrollList.addEventListener('scroll', handleScroll);
+    setTimeout(handleScroll, 50);
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('in-view');
+            } else {
+                entry.target.classList.remove('in-view');
+            }
+        });
+    }, {
+        root: scrollList,
+        threshold: 0.15
+    });
+
+    const items = Array.from(scrollList.querySelectorAll('.animated-item'));
+    items.forEach((item, index) => {
+        item.style.transitionDelay = `${(index % 10) * 0.03}s`;
+        observer.observe(item);
+
+        item.addEventListener('mouseenter', () => {
+            items.forEach(i => i.classList.remove('selected'));
+            item.classList.add('selected');
+        });
+    });
+}
+
+const PRESET_COURSES = {
+  "Python": {
+    "Python": [
+      "Introduction to Python",
+      "Variables & Data Types",
+      "Operators",
+      "Strings",
+      "Lists",
+      "Tuples",
+      "Dictionaries",
+      "Sets",
+      "Conditional Statements (if/else)",
+      "Loops (for & while)",
+      "Functions",
+      "Lambda Functions",
+      "Modules & Packages",
+      "File Handling",
+      "Exception Handling",
+      "OOP - Classes & Objects",
+      "Inheritance & Polymorphism",
+      "List Comprehension",
+      "Decorators",
+      "Generators",
+      "Regular Expressions",
+      "Working with Dates",
+      "JSON & APIs",
+      "Database (SQLite)",
+      "Testing & Debugging"
+    ]
+  },
+  "AI": {
+    "Python": [
+      "Introduction to Python",
+      "Variables & Data Types",
+      "Operators",
+      "Strings",
+      "Lists & Tuples",
+      "Dictionaries & Sets",
+      "Conditional Statements",
+      "Loops",
+      "Functions",
+      "OOP - Classes & Objects",
+      "Modules & Packages",
+      "File Handling",
+      "Exception Handling",
+      "NumPy Basics",
+      "Pandas Basics"
+    ],
+    "Machine Learning": [
+      "Introduction to ML",
+      "Types of ML (Supervised, Unsupervised, Reinforcement)",
+      "Data Preprocessing",
+      "Feature Engineering",
+      "Data Visualization (Matplotlib, Seaborn)",
+      "Linear Regression",
+      "Logistic Regression",
+      "Decision Trees",
+      "Random Forest",
+      "Support Vector Machines (SVM)",
+      "K-Nearest Neighbors (KNN)",
+      "Naive Bayes",
+      "K-Means Clustering",
+      "Principal Component Analysis (PCA)",
+      "Model Evaluation Metrics",
+      "Cross-Validation",
+      "Hyperparameter Tuning",
+      "Ensemble Learning (Bagging & Boosting)",
+      "XGBoost",
+      "Model Deployment"
+    ],
+    "Deep Learning": [
+      "Introduction to Deep Learning",
+      "Neural Networks Basics",
+      "Activation Functions",
+      "Backpropagation",
+      "Gradient Descent & Optimizers",
+      "Loss Functions",
+      "TensorFlow / Keras",
+      "PyTorch",
+      "Convolutional Neural Networks (CNN)",
+      "Recurrent Neural Networks (RNN)",
+      "LSTM & GRU",
+      "Transfer Learning",
+      "Autoencoders",
+      "GANs",
+      "Regularization Techniques",
+      "Training & Validation",
+      "Model Saving & Loading"
+    ],
+    "NLP": [
+      "Introduction to NLP",
+      "Text Preprocessing",
+      "Tokenization",
+      "Stop Words & Stemming",
+      "Lemmatization",
+      "Bag of Words (BoW)",
+      "TF-IDF",
+      "Word Embeddings",
+      "Word2Vec & GloVe",
+      "POS Tagging",
+      "Named Entity Recognition (NER)",
+      "Sentiment Analysis",
+      "Text Classification",
+      "Topic Modeling (LDA)",
+      "Machine Translation",
+      "Transformers",
+      "BERT",
+      "Fine-tuning LLMs"
+    ],
+    "LLM": [
+      "Introduction to LLMs",
+      "Transformer Architecture",
+      "Attention Mechanism",
+      "GPT Models",
+      "Prompt Engineering",
+      "Fine-tuning vs RAG",
+      "Hugging Face Transformers",
+      "Context Windows",
+      "Hallucination & Mitigation",
+      "LangChain Basics",
+      "RAG (Retrieval-Augmented Generation)",
+      "Vector Databases",
+      "LLM APIs (OpenAI, Claude)",
+      "Evaluation of LLMs",
+      "Ethical Considerations",
+      "Deploying LLM Applications"
+    ]
+  },
+  "ML": {
+    "Machine Learning": [
+      "Introduction to Machine Learning",
+      "Types of ML (Supervised, Unsupervised, Reinforcement)",
+      "Data Preprocessing",
+      "Feature Engineering",
+      "Data Visualization (Matplotlib, Seaborn)",
+      "Linear Regression",
+      "Logistic Regression",
+      "Decision Trees",
+      "Random Forest",
+      "Support Vector Machines (SVM)",
+      "K-Nearest Neighbors (KNN)",
+      "Naive Bayes",
+      "K-Means Clustering",
+      "Hierarchical Clustering",
+      "Principal Component Analysis (PCA)",
+      "Model Evaluation Metrics",
+      "Cross-Validation",
+      "Hyperparameter Tuning",
+      "Ensemble Learning",
+      "Bagging & Boosting",
+      "XGBoost",
+      "Time Series Analysis",
+      "Model Deployment"
+    ]
+  },
+  "DL": {
+    "Deep Learning": [
+      "Introduction to Deep Learning",
+      "Neural Networks Basics",
+      "Activation Functions",
+      "Backpropagation",
+      "Gradient Descent & Optimizers",
+      "Loss Functions",
+      "TensorFlow / Keras",
+      "PyTorch",
+      "Convolutional Neural Networks (CNN)",
+      "Recurrent Neural Networks (RNN)",
+      "LSTM & GRU",
+      "Transfer Learning",
+      "Autoencoders",
+      "Generative Adversarial Networks (GANs)",
+      "Regularization Techniques",
+      "Hyperparameter Tuning",
+      "Training & Validation",
+      "Model Saving & Loading",
+      "Common Pitfalls"
+    ]
+  },
+  "NLP": {
+    "NLP": [
+      "Introduction to NLP",
+      "Text Preprocessing",
+      "Tokenization",
+      "Stop Words & Stemming",
+      "Lemmatization",
+      "Bag of Words (BoW)",
+      "TF-IDF",
+      "Word Embeddings",
+      "Word2Vec",
+      "GloVe",
+      "POS Tagging",
+      "Named Entity Recognition (NER)",
+      "Sentiment Analysis",
+      "Text Classification",
+      "Topic Modeling (LDA)",
+      "Machine Translation",
+      "Speech Recognition Basics",
+      "Transformers",
+      "BERT",
+      "Fine-tuning LLMs"
+    ]
+  },
+  "LLM": {
+    "LLM": [
+      "Introduction to LLMs",
+      "Large Language Models Basics",
+      "Transformer Architecture",
+      "Attention Mechanism",
+      "GPT Models",
+      "Prompt Engineering",
+      "Fine-tuning vs RAG",
+      "Hugging Face Transformers",
+      "Tokenization for LLMs",
+      "Context Windows",
+      "Hallucination & Mitigation",
+      "LangChain Basics",
+      "RAG (Retrieval-Augmented Generation)",
+      "Vector Databases",
+      "LLM APIs (OpenAI, Claude)",
+      "Evaluation of LLMs",
+      "Ethical Considerations",
+      "Deploying LLM Applications"
+    ]
+  },
+  "Data Science": {
+    "Data Science": [
+      "Introduction to Data Science",
+      "Statistics & Probability",
+      "NumPy Basics",
+      "Data Wrangling with Pandas",
+      "Data Cleaning",
+      "Exploratory Data Analysis",
+      "Data Visualization",
+      "Statistical Hypothesis Testing",
+      "Machine Learning Basics",
+      "SQL for Data Science",
+      "Big Data Concepts",
+      "Data Ethics & Privacy"
+    ]
+  },
+  "Cloud Computing": {
+    "Cloud Computing": [
+      "Introduction to Cloud Computing",
+      "Cloud Service Models (IaaS, PaaS, SaaS)",
+      "Cloud Deployment Models",
+      "AWS Overview",
+      "Azure Overview",
+      "Google Cloud Overview",
+      "Virtual Machines",
+      "Storage Services",
+      "Networking Basics",
+      "Load Balancing",
+      "Auto Scaling",
+      "Serverless Computing",
+      "Containers (Docker)",
+      "Kubernetes",
+      "Databases in Cloud",
+      "Cloud Security",
+      "Cost Management",
+      "Monitoring & Logging",
+      "DevOps Basics",
+      "CI/CD Pipeline"
+    ]
+  },
+  "Cyber Security": {
+    "Cyber Security": [
+      "Introduction to Cyber Security",
+      "CIA Triad",
+      "Network Security Basics",
+      "Cryptography",
+      "Hashing & Digital Signatures",
+      "Public Key Infrastructure (PKI)",
+      "Firewalls & IDS/IPS",
+      "Malware Types",
+      "Phishing & Social Engineering",
+      "SQL Injection",
+      "XSS Attacks",
+      "Authentication & Authorization",
+      "Access Control Models",
+      "Secure Coding Practices",
+      "Penetration Testing",
+      "Vulnerability Assessment",
+      "Incident Response",
+      "Digital Forensics",
+      "Security Compliance (ISO, GDPR)",
+      "Zero Trust Architecture"
+    ]
+  },
+  "Java": {
+    "Java": [
+      "Introduction to Java",
+      "Variables & Data Types",
+      "Operators",
+      "Conditional Statements",
+      "Loops",
+      "Arrays",
+      "Strings",
+      "Methods",
+      "OOP - Classes & Objects",
+      "Inheritance",
+      "Polymorphism",
+      "Abstraction",
+      "Interfaces",
+      "Exception Handling",
+      "Collections Framework",
+      "Generics",
+      "Streams & Lambda",
+      "Multithreading",
+      "File I/O",
+      "JDBC"
+    ]
+  },
+  "JavaScript": {
+    "JavaScript": [
+      "Introduction to JavaScript",
+      "Variables (var, let, const)",
+      "Data Types",
+      "Operators",
+      "Functions",
+      "Arrays",
+      "Objects",
+      "DOM Manipulation",
+      "Events",
+      "ES6 Features",
+      "Async & Promises",
+      "Fetch API",
+      "Local Storage",
+      "Error Handling",
+      "Modules"
+    ]
+  },
+  "C++": {
+    "C++": [
+      "Introduction to C++",
+      "Variables & Data Types",
+      "Operators",
+      "Control Flow",
+      "Functions",
+      "Arrays & Pointers",
+      "Strings",
+      "OOP - Classes & Objects",
+      "Inheritance",
+      "Polymorphism",
+      "Templates",
+      "STL",
+      "Exception Handling",
+      "File Handling",
+      "Memory Management"
+    ]
+  }
+};
+
+let currentCourse = null;
+let collapsed = {};
+const store = JSON.parse(localStorage.getItem("studyTrackerV2") || "{}");
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(message) {
+  const toast = $("toast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toast.classList.remove("show"), 2200);
+}
+
+function saveStore() {
+  localStorage.setItem("studyTrackerV2", JSON.stringify(store));
+}
+
+function renderPresets() {
+  const chipWrap = $("presetChips");
+  if (!chipWrap) return;
+  chipWrap.innerHTML = "";
+  Object.keys(PRESET_COURSES).forEach((course) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = course;
+    if (currentCourse && currentCourse === course) chip.classList.add("active");
+    chip.addEventListener("click", () => loadCourse(course));
+    chipWrap.appendChild(chip);
+  });
+}
+
+function normalizeCourse(courseName) {
+  let course = store[courseName];
+  if (course && !course.modules) {
+    course.modules = [{ name: courseName, topics: course.topics || [], done: course.done || {} }];
+    delete course.topics;
+    delete course.done;
+  }
+  if (!course) {
+    const preset = PRESET_COURSES[courseName];
+    course = { modules: [] };
+    if (preset) {
+      Object.keys(preset).forEach((modName) => {
+        course.modules.push({ name: modName, topics: [...preset[modName]], done: {} });
+      });
+    }
+    store[courseName] = course;
+  }
+  return course;
+}
+
+function loadCourse(courseName) {
+  if (!courseName || !courseName.trim()) {
+    showToast("Please enter a course name.");
+    return;
+  }
+  currentCourse = courseName.trim();
+  $("courseName").value = currentCourse;
+  normalizeCourse(currentCourse);
+  saveStore();
+  renderPresets();
+  renderModules();
+  showToast("Course loaded: " + currentCourse);
+}
+
+function saveCourse() {
+  const name = $("courseName").value.trim();
+  if (!name) {
+    showToast("Enter a course name first.");
+    return;
+  }
+  if (currentCourse && name !== currentCourse) {
+    if (store[name]) {
+      showToast("This course already exists. Loaded it.");
+      currentCourse = name;
+    } else {
+      store[name] = store[currentCourse];
+      delete store[currentCourse];
+      currentCourse = name;
+    }
+  } else if (!currentCourse) {
+    normalizeCourse(name);
+    currentCourse = name;
+  }
+  $("courseName").value = currentCourse;
+  saveStore();
+  renderPresets();
+  renderModules();
+  showToast("Course saved.");
+}
+
+function moduleStats(course, module) {
+  const total = module.topics.length;
+  const doneCount = module.topics.filter((t) => module.done[t]).length;
+  return { total: total, done: doneCount, pct: total === 0 ? 0 : Math.round((doneCount / total) * 100) };
+}
+
+function courseStats(course) {
+  let total = 0;
+  let done = 0;
+  if (course && course.modules) {
+    course.modules.forEach((m) => {
+      total += m.topics.length;
+      done += m.topics.filter((t) => m.done[t]).length;
+    });
+  }
+  return { total: total, done: done, pct: total === 0 ? 0 : Math.round((done / total) * 100) };
+}
+
+function updateOverallProgress() {
+  const progressBar = $("progressBar");
+  const progressText = $("progressText");
+  const headerTitle = $("trackerHeaderTitle");
+
+  if (!currentCourse || !store[currentCourse]) {
+    if (progressBar) progressBar.style.width = "0%";
+    if (progressText) progressText.textContent = "0 / 0 topics completed";
+    if (headerTitle) headerTitle.textContent = "Study Progress";
+    return;
+  }
+  const stats = courseStats(store[currentCourse]);
+  if (progressBar) progressBar.style.width = stats.pct + "%";
+  if (progressText) progressText.textContent = stats.done + " / " + stats.total + " topics completed (" + stats.pct + "%)";
+  if (headerTitle) headerTitle.textContent = currentCourse + " Progress";
+}
+
+function renderModules() {
+  const wrap = $("moduleList");
+  const noCourse = $("noCourse");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+
+  if (!currentCourse || !store[currentCourse]) {
+    $("courseTitle").textContent = "Course Modules";
+    if (noCourse) {
+        noCourse.style.display = "block";
+        noCourse.textContent = "Load a course to start tracking.";
+    }
+    updateOverallProgress();
+    return;
+  }
+
+  const course = store[currentCourse];
+  $("courseTitle").textContent = currentCourse + " Modules";
+
+  if (!course.modules || course.modules.length === 0) {
+    if (noCourse) {
+        noCourse.style.display = "block";
+        noCourse.textContent = "No modules yet. Click '+ Add Module'.";
+    }
+    updateOverallProgress();
+    return;
+  }
+
+  if (noCourse) noCourse.style.display = "none";
+
+  course.modules.forEach((module, modIndex) => {
+    const card = document.createElement("div");
+    card.className = "module-card" + (collapsed[currentCourse + "||" + module.name] ? " closed" : "");
+
+    const header = document.createElement("div");
+    header.className = "module-header";
+
+    const toggle = document.createElement("span");
+    toggle.className = "toggle";
+    toggle.textContent = "▼";
+
+    const name = document.createElement("span");
+    name.className = "mod-name";
+    name.textContent = module.name;
+
+    const stats = moduleStats(course, module);
+
+    const miniBar = document.createElement("div");
+    miniBar.className = "module-progress-bar";
+    const miniBarFill = document.createElement("div");
+    miniBarFill.style.width = stats.pct + "%";
+    miniBar.appendChild(miniBarFill);
+
+    const modProg = document.createElement("span");
+    modProg.className = "mod-progress";
+    modProg.textContent = stats.done + " / " + stats.total;
+
+    const delMod = document.createElement("button");
+    delMod.type = "button";
+    delMod.className = "btn btn-sm btn-danger";
+    delMod.style.cssText = "padding: 4px 10px; font-size: 0.8rem; background: var(--red); color: #fff; border: none; border-radius: 6px; cursor: pointer;";
+    delMod.textContent = "Remove";
+    delMod.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!confirm('Remove module "' + module.name + '"?')) return;
+      course.modules.splice(modIndex, 1);
+      saveStore();
+      renderModules();
+      updateOverallProgress();
+      showToast("Module removed.");
+    });
+
+    header.appendChild(toggle);
+    header.appendChild(name);
+    header.appendChild(miniBar);
+    header.appendChild(modProg);
+    header.appendChild(delMod);
+    header.addEventListener("click", () => {
+      const key = currentCourse + "||" + module.name;
+      collapsed[key] = !collapsed[key];
+      card.classList.toggle("closed", collapsed[key]);
+    });
+
+    const body = document.createElement("div");
+    body.className = "module-body";
+
+    const scrollContainer = document.createElement("div");
+    scrollContainer.className = "scroll-list-container";
+
+    const topGrad = document.createElement("div");
+    topGrad.className = "top-gradient";
+    topGrad.style.opacity = "0";
+
+    const scrollList = document.createElement("div");
+    scrollList.className = "scroll-list";
+
+    const bottomGrad = document.createElement("div");
+    bottomGrad.className = "bottom-gradient";
+
+    const list = document.createElement("ul");
+    list.className = "topic-list";
+
+    module.topics.forEach((topic, topicIndex) => {
+      const li = document.createElement("li");
+      li.className = "animated-item" + (module.done[topic] ? " done" : "");
+      li.setAttribute("data-index", topicIndex);
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!module.done[topic];
+      cb.addEventListener("change", (e) => {
+        e.stopPropagation();
+        module.done[topic] = cb.checked;
+        li.classList.toggle("done", cb.checked);
+        saveStore();
+        updateOverallProgress();
+        const s = moduleStats(course, module);
+        miniBarFill.style.width = s.pct + "%";
+        modProg.textContent = s.done + " / " + s.total;
+      });
+
+      const span = document.createElement("span");
+      span.className = "topic-name";
+      span.textContent = topic;
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "del-btn";
+      del.textContent = "×";
+      del.title = "Remove topic";
+      del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        module.topics.splice(topicIndex, 1);
+        delete module.done[topic];
+        saveStore();
+        renderModules();
+        updateOverallProgress();
+        showToast("Topic removed.");
+      });
+
+      li.appendChild(cb);
+      li.appendChild(span);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+
+    const addRow = document.createElement("div");
+    addRow.className = "add-topic-row";
+
+    const addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.placeholder = "Add topic to " + module.name + "...";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "btn btn-sm btn-success";
+    addBtn.style.cssText = "padding: 8px 14px; border-radius: 8px; font-weight: 600; background: var(--emerald); color: #fff; border: none; cursor: pointer;";
+    addBtn.textContent = "Add";
+
+    function addTopicToModule() {
+      const value = addInput.value.trim();
+      if (!value) return;
+      if (module.topics.includes(value)) {
+        showToast("Topic already exists.");
+        return;
+      }
+      module.topics.push(value);
+      addInput.value = "";
+      saveStore();
+      renderModules();
+      updateOverallProgress();
+      showToast("Topic added.");
+    }
+
+    addBtn.addEventListener("click", addTopicToModule);
+    addInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addTopicToModule();
+    });
+
+    addRow.appendChild(addInput);
+    addRow.appendChild(addBtn);
+
+    scrollList.appendChild(list);
+    scrollContainer.appendChild(topGrad);
+    scrollContainer.appendChild(scrollList);
+    scrollContainer.appendChild(bottomGrad);
+
+    body.appendChild(scrollContainer);
+    body.appendChild(addRow);
+    card.appendChild(header);
+    card.appendChild(body);
+    wrap.appendChild(card);
+
+    setupScrollableAnimatedList(scrollList, topGrad, bottomGrad);
+  });
+
+  updateOverallProgress();
+}
+
+function addModule() {
+  if (!currentCourse) {
+    showToast("Load a course first.");
+    return;
+  }
+  const name = prompt("Enter module/sub-course name:");
+  if (!name || !name.trim()) return;
+  const moduleName = name.trim();
+  const course = store[currentCourse];
+  if (course.modules.some((m) => m.name === moduleName)) {
+    showToast("Module already exists.");
+    return;
+  }
+  course.modules.push({ name: moduleName, topics: [], done: {} });
+  saveStore();
+  renderModules();
+  showToast("Module added: " + moduleName);
+}
+
+function resetProgress() {
+  if (!currentCourse || !store[currentCourse]) return;
+  if (!confirm("Reset all topic progress for " + currentCourse + "?")) return;
+  store[currentCourse].modules.forEach((m) => { m.done = {}; });
+  saveStore();
+  renderModules();
+  updateOverallProgress();
+  showToast("Progress reset.");
+}
+
+function deleteCourse() {
+  if (!currentCourse || !store[currentCourse]) {
+    showToast("No course to delete.");
+    return;
+  }
+  if (!confirm('Delete "' + currentCourse + '" and all its modules and topics?')) return;
+  delete store[currentCourse];
+  currentCourse = null;
+  $("courseName").value = "";
+  saveStore();
+  renderPresets();
+  renderModules();
+  updateOverallProgress();
+  showToast("Course deleted.");
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    $("loadCourseBtn").addEventListener("click", () => loadCourse($("courseName").value));
+    $("saveCourseBtn").addEventListener("click", saveCourse);
+    $("addModuleBtn").addEventListener("click", addModule);
+    $("resetBtn").addEventListener("click", resetProgress);
+    $("deleteCourseBtn").addEventListener("click", deleteCourse);
+
+    $("courseName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadCourse($("courseName").value);
+    });
+
+    renderPresets();
+    const lastCourse = Object.keys(store)[0] || "Python";
+    currentCourse = lastCourse;
+    $("courseName").value = currentCourse;
+    normalizeCourse(currentCourse);
+    renderModules();
+
+    // AI Roadmap Generator Scripting
+    const genBtn = document.getElementById('generate-btn');
+    const topicInput = document.getElementById('roadmap-topic');
+    const durationInput = document.getElementById('roadmap-duration');
+    const loading = document.getElementById('loading-indicator');
+    const previewSection = document.getElementById('preview-section');
+    const previewTitle = document.getElementById('preview-title');
+    const previewModules = document.getElementById('preview-modules');
+    const confirmBtn = document.getElementById('confirm-btn');
+    
+    let generatedRoadmap = null;
+
+    if (genBtn) {
+        genBtn.addEventListener('click', async () => {
+            if (!topicInput.value.trim()) return;
+            
+            genBtn.style.display = 'none';
+            loading.style.display = 'block';
+            if (previewSection) previewSection.style.display = 'none';
+            
+            try {
+                const res = await fetch('/api/roadmap/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        topic: topicInput.value,
+                        duration: durationInput.value.trim() || '1 month'
+                    })
+                });
+                const data = await res.json();
+                generatedRoadmap = data;
+                
+                loading.style.display = 'none';
+                genBtn.style.display = 'block';
+                genBtn.textContent = 'Regenerate Roadmap';
+                
+                if (previewTitle) previewTitle.textContent = data.title;
+                if (previewModules) {
+                    previewModules.innerHTML = data.modules.map(m => `
+                        <div class="timeline-item" style="position: relative; padding-left: 24px; margin-bottom: 1.5rem;">
+                            <div style="position: absolute; left: 0; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 10px var(--primary);"></div>
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); padding: 1.2rem; border-radius: 12px;">
+                                <h3 style="margin: 0 0 0.4rem 0; color: var(--text-main); font-size: 1.15rem;">${m.title}</h3>
+                                <div style="display: flex; gap: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+                                    <span><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> ${m.weeks.length} Weeks</span>
+                                    <span><i class="fa-solid fa-list-check" style="color: var(--secondary);"></i> ${m.weeks.reduce((acc, w) => acc + w.tasks.length, 0)} Tasks</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                
+                if (previewSection) previewSection.style.display = 'block';
+                
+            } catch(e) {
+                console.error(e);
+                loading.style.display = 'none';
+                genBtn.style.display = 'block';
+                showToast('Error generating roadmap.');
+            }
+        });
+        
+    function convertRoadmapToCourseTracker(roadmapData) {
+        if (!roadmapData || !roadmapData.modules) return false;
+
+        const rawTitle = roadmapData.title || (topicInput ? topicInput.value.trim() : "AI Learning Roadmap");
+        const courseName = rawTitle.replace(/^Mastering\s+/i, '').replace(/\s+in\s+.*$/i, '').trim() || "AI Roadmap";
+
+        const courseModules = roadmapData.modules.map(mod => {
+            const topics = [];
+            if (mod.weeks && Array.isArray(mod.weeks)) {
+                mod.weeks.forEach(w => {
+                    if (w.tasks && Array.isArray(w.tasks)) {
+                        w.tasks.forEach(t => {
+                            const taskName = (typeof t === 'string') ? t : (t.title || 'Topic');
+                            if (taskName && !topics.includes(taskName)) {
+                                topics.push(taskName);
+                            }
+                        });
+                    }
+                });
+            }
+            return {
+                name: mod.title || "Module",
+                topics: topics,
+                done: {}
+            };
+        });
+
+        store[courseName] = { modules: courseModules };
+        currentCourse = courseName;
+        
+        const courseInput = document.getElementById("courseName");
+        if (courseInput) courseInput.value = currentCourse;
+
+        saveStore();
+        renderPresets();
+        renderModules();
+        switchStudyTab('tracker');
+        showToast('Roadmap "' + courseName + '" added to Course Tracker!');
+        return true;
+    }
+
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', async () => {
+            if (!generatedRoadmap) return;
+            
+            confirmBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Adding to Course Tracker...';
+            
+            try {
+                await fetch('/api/roadmap/confirm', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({roadmap: generatedRoadmap})
+                });
+            } catch(e) {
+                console.error("API confirm warning:", e);
+            }
+            
+            convertRoadmapToCourseTracker(generatedRoadmap);
+            confirmBtn.textContent = 'Confirm & Add to Course Tracker';
+        });
+    }
+
+    const activeRoadmapBtn = document.getElementById('import-active-roadmap-btn');
+    if (activeRoadmapBtn) {
+        activeRoadmapBtn.addEventListener('click', () => {
+            const activeServerRoadmap = {{ roadmap|tojson|safe if roadmap else 'null' }};
+            if (activeServerRoadmap) {
+                convertRoadmapToCourseTracker(activeServerRoadmap);
+            } else {
+                showToast("No active roadmap found.");
+            }
+        });
+    }
+}
+
+    // Active roadmap sidebar module switching
+    const moduleItems = document.querySelectorAll('.module-item');
+    const moduleSections = document.querySelectorAll('.module-section');
+    
+    moduleItems.forEach(item => {
+        item.addEventListener('click', () => {
+            moduleItems.forEach(i => i.classList.remove('active'));
+            item.classList.add('active');
+            
+            const targetId = item.getAttribute('data-target');
+            moduleSections.forEach(sec => {
+                if (sec.id === targetId) {
+                    sec.style.display = 'block';
+                } else {
+                    sec.style.display = 'none';
+                }
+            });
+        });
+    });
+
+    const activeCheckboxes = document.querySelectorAll('.task-checkbox');
+    activeCheckboxes.forEach(box => {
+        box.addEventListener('change', (e) => {
+            const label = e.target.closest('.task-item');
+            if (e.target.checked) {
+                label.style.opacity = '0.5';
+                label.querySelector('.task-text').style.textDecoration = 'line-through';
+            } else {
+                label.style.opacity = '1';
+                label.querySelector('.task-text').style.textDecoration = 'none';
+            }
+        });
+    });
+
+    // Keyboard Arrow Navigation for Topic Scroll Lists
+    window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const visibleList = document.querySelector('.module-card:not(.closed) .scroll-list');
+        if (!visibleList) return;
+
+        const items = Array.from(visibleList.querySelectorAll('.animated-item'));
+        if (!items.length) return;
+
+        let selectedIndex = items.findIndex(item => item.classList.contains('selected'));
+
+        if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
+            e.preventDefault();
+            const nextIndex = selectedIndex < items.length - 1 ? selectedIndex + 1 : 0;
+            items.forEach(i => i.classList.remove('selected'));
+            const nextItem = items[nextIndex];
+            nextItem.classList.add('selected');
+            nextItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
+            e.preventDefault();
+            const prevIndex = selectedIndex > 0 ? selectedIndex - 1 : items.length - 1;
+            items.forEach(i => i.classList.remove('selected'));
+            const prevItem = items[prevIndex];
+            prevItem.classList.add('selected');
+            prevItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else if (e.key === 'Enter' || e.key === ' ') {
+            if (selectedIndex >= 0 && selectedIndex < items.length) {
+                const selectedItem = items[selectedIndex];
+                const cb = selectedItem.querySelector('input[type="checkbox"]');
+                if (cb && e.target !== cb) {
+                    e.preventDefault();
+                    cb.click();
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
+

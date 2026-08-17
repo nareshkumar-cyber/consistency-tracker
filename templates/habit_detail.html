@@ -4,11 +4,21 @@
 
 {% block content %}
 <div style="min-height: 100vh; display: flex; flex-direction: column; padding: 4rem 2rem;">
-    <!-- Back Button -->
-    <div style="max-width: 900px; margin: 0 auto; width: 100%; margin-bottom: 2rem;">
+    <!-- Back & Delete Bar -->
+    <div style="max-width: 900px; margin: 0 auto; width: 100%; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
         <a href="{{ url_for('dashboard') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-weight: 500; font-size: 1rem; transition: color 0.3s;">
             <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
         </a>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <button class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+                <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+                <span id="theme-text-hero">Dark Golden Mode</span>
+            </button>
+
+            <button id="delete-detail-btn" style="background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); padding: 8px 16px; border-radius: 12px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s ease;">
+                <i class="fa-solid fa-trash-can"></i> Delete Habit
+            </button>
+        </div>
     </div>
 
     <!-- Main Content Header -->
@@ -65,6 +75,20 @@
         <p style="font-size: 1.2rem; color: var(--text-main); margin: 0; line-height: 1.6;">{{ guidance }}</p>
     </div>
 </div>
+
+<script>
+document.getElementById('delete-detail-btn')?.addEventListener('click', async () => {
+    if(!confirm("Are you sure you want to delete this habit permanently?")) return;
+    try {
+        const res = await fetch('/api/habits/{{ habit.id }}', { method: 'DELETE' });
+        if(res.ok) {
+            window.location.href = "{{ url_for('dashboard') }}";
+        }
+    } catch(e) {
+        alert("Failed to delete habit.");
+    }
+});
+</script>
 
 <style>
     @keyframes slideUp {

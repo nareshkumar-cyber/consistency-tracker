@@ -4,3 +4,7 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+app.log
+mock_db.json
+mock_roadmaps.json
+consistency-tracker/

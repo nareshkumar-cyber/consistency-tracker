@@ -3,221 +3,628 @@
 {% block title %}Consistency Tracker | Build Habits{% endblock %}
 
 {% block content %}
+<style>
+/* Override global variables for landing page only to match Obsidian Gold theme */
+.landing-page {
+    --primary: #f59e0b;       /* Amber Gold */
+    --primary-hover: #d97706;
+    --text-main: #1c1917;     /* Obsidian warm black */
+    --text-muted: #57534e;
+    --bg-color: #FFFFFF;
+    --section-bg: #fafaf8;
+    --footer-bg: #0c0b08;
+    background: var(--bg-color);
+    font-family: 'Inter', sans-serif;
+    color: var(--text-main);
+    overflow-x: hidden;
+}
+
+/* Typography */
+.landing-page h1, .landing-page h2, .landing-page h3, .landing-page h4 {
+    color: var(--text-main);
+    font-weight: 700;
+}
+.section-title {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+.section-title h2 {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+.section-title p {
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* Clean Navbar */
+.landing-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.2rem 5%;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid #E2E8F0;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+}
+
+.nav-actions .theme {
+    font-size: 0.45rem;
+}
+
+/* Dark Theme overrides for Landing Page */
+body.dark-theme .landing-page {
+    --text-main: #fef8ee;
+    --text-muted: #a89f91;
+    --bg-color: #0c0b08;
+    --section-bg: #14110d;
+    --footer-bg: #070604;
+    background: var(--bg-color);
+}
+body.dark-theme .landing-nav {
+    background: rgba(12, 11, 8, 0.96);
+    border-bottom: 1px solid rgba(245, 158, 11, 0.22);
+}
+body.dark-theme .trust-card,
+body.dark-theme .test-card {
+    background: rgba(22, 18, 12, 0.85);
+    border-color: rgba(245, 158, 11, 0.22);
+    color: var(--text-main);
+}
+body.dark-theme .test-card .quote-icon {
+    color: rgba(245, 158, 11, 0.10);
+}
+.landing-nav .logo {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.nav-center-links a {
+    margin: 0 1.2rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    transition: color 0.3s;
+    font-size: 0.95rem;
+}
+.nav-center-links a:hover { color: var(--primary); }
+
+.btn-corporate {
+    background: var(--primary);
+    color: white !important;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: background 0.3s, transform 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.btn-corporate:hover { background: var(--primary-hover); transform: translateY(-2px); }
+
+.btn-corporate-outline {
+    background: transparent;
+    color: var(--primary) !important;
+    border: 2px solid var(--primary);
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.btn-corporate-outline:hover {
+    background: var(--primary);
+    color: white !important;
+}
+
+/* Sections */
+.corp-section { padding: 6rem 5%; }
+.bg-gray { background: var(--section-bg); }
+
+/* Hero */
+.hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.hero-text h1 { font-size: 4rem; line-height: 1.15; margin-bottom: 1.5rem; letter-spacing: -1px; }
+.hero-text p { font-size: 1.15rem; color: var(--text-muted); margin-bottom: 2.5rem; line-height: 1.6; }
+.hero-actions { display: flex; gap: 1rem; }
+
+/* Trust Grid */
+.trust-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.trust-card {
+    background: white;
+    padding: 2.5rem 2rem;
+    border-radius: 16px;
+    border: 1px solid #E2E8F0;
+    text-align: center;
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+.trust-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px -10px rgba(0,0,0,0.1);
+}
+.trust-icon { font-size: 2.5rem; color: var(--primary); margin-bottom: 1.5rem; }
+.trust-card h3 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+.trust-card p { color: var(--text-muted); font-size: 0.9rem; margin: 0; }
+
+/* Benefits Split */
+.benefits-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.benefit-list-new { list-style: none; padding: 0; margin: 2rem 0; }
+.benefit-list-new li {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+.benefit-list-new i { color: white; background: var(--primary); width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; margin-top: 3px; flex-shrink: 0; }
+
+/* Statistics Banner */
+.stats-banner {
+    background: linear-gradient(135deg, #b45309 0%, #d97706 35%, #f59e0b 65%, #fbbf24 100%);
+    color: white;
+    padding: 4rem 5%;
+}
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+}
+.stats-grid h3 { color: white; font-size: 3rem; margin-bottom: 0.5rem; }
+.stats-grid p { opacity: 0.9; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; font-size: 0.85rem; }
+
+/* Testimonials */
+.test-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+.test-card {
+    background: white;
+    padding: 2.5rem;
+    border-radius: 16px;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+    position: relative;
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+.test-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 30px rgba(0,0,0,0.08);
+}
+.test-card .quote-icon { position: absolute; top: 1.5rem; right: 1.5rem; color: #F1F5F9; font-size: 3rem; z-index: 1; }
+.test-card p { position: relative; z-index: 2; color: var(--text-muted); font-style: italic; line-height: 1.6; margin-bottom: 2rem; }
+.test-author { display: flex; align-items: center; gap: 1rem; position: relative; z-index: 2; }
+.test-author img { width: 48px; height: 48px; border-radius: 50%; }
+.test-author h4 { margin: 0 0 0.2rem 0; font-size: 1rem; }
+.test-author span { color: var(--primary); font-size: 0.85rem; font-weight: 600; }
+
+/* Footer */
+.corp-footer {
+    background: var(--footer-bg);
+    color: #94A3B8;
+    padding: 5rem 5% 2rem;
+}
+.footer-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1.5fr;
+    gap: 3rem;
+    max-width: 1200px;
+    margin: 0 auto 3rem;
+}
+.corp-footer h3, .corp-footer h4 { color: white; margin-bottom: 1.5rem; font-size: 1.2rem; }
+.corp-footer a { color: #94A3B8; transition: color 0.3s; text-decoration: none; }
+.corp-footer a:hover { color: var(--primary); }
+.footer-links ul { list-style: none; padding: 0; margin: 0; }
+.footer-links li { margin-bottom: 0.8rem; }
+.footer-socials a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); margin-right: 0.5rem; transition: background 0.3s; }
+.footer-socials a:hover { background: var(--primary); color: white; }
+
+/* Mobile */
+@media (max-width: 992px) {
+    .hero-grid, .benefits-split { grid-template-columns: 1fr; gap: 3rem; text-align: center; }
+    .hero-actions { justify-content: center; }
+    .hero-text h1 { font-size: 3rem; }
+    .trust-grid, .stats-grid, .test-grid { grid-template-columns: repeat(2, 1fr); }
+    .nav-center-links { display: none; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .benefit-list-new li { text-align: left; }
+}
+@media (max-width: 768px) {
+    .trust-grid, .stats-grid, .test-grid, .footer-grid { grid-template-columns: 1fr; }
+}
+</style>
+
 <div class="landing-page">
-    <nav class="navbar glass">
+    <!-- SVG Liquid Gooey Filter Definition -->
+    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;">
+        <defs>
+            <filter id="gooey-filter">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="gooey" />
+                <feComposite in="SourceGraphic" in2="gooey" operator="atop" />
+            </filter>
+        </defs>
+    </svg>
+    
+    <!-- NAVBAR -->
+    <nav class="landing-nav">
         <div class="logo">
             <i class="fa-solid fa-layer-group"></i> ConsistencyTracker
         </div>
-        <div class="nav-links">
-            <a href="{{ url_for('login') }}" class="btn-primary">
-                <i class="fa-brands fa-google"></i> Login with Google
+        <div class="gooey-nav-container">
+            <nav>
+                <ul>
+                    <li class="active"><a href="#home">Home</a></li>
+                    <li><a href="#features">Platform Features</a></li>
+                    <li><a href="#stats">Impact</a></li>
+                    <li><a href="#testimonials">Reviews</a></li>
+                </ul>
+            </nav>
+            <span class="effect filter"></span>
+            <span class="effect text"></span>
+        </div>
+        <div class="nav-actions">
+            <!-- From Uiverse.io by JkHuger --> 
+            <label for="theme" class="theme" title="Toggle Light / Dark Mode">
+                <span class="theme__toggle-wrap">
+                    <input id="theme" class="theme__toggle" type="checkbox" role="switch" name="theme" value="dark">
+                    <span class="theme__fill"></span>
+                    <span class="theme__icon">
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                        <span class="theme__icon-part"></span>
+                    </span>
+                </span>
+            </label>
+            <a href="{{ url_for('auth_page') }}" class="btn-corporate">
+                Portal Login <i class="fa-solid fa-arrow-right"></i>
             </a>
         </div>
     </nav>
 
-    <header class="hero" id="home">
-        <div class="hero-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; max-width: 1200px; margin: 0 auto; width: 100%;">
-            <div class="hero-text" style="text-align: left;">
-                <h1 class="animate-up" style="margin-bottom: 1.5rem;">Build Habits that <span class="text-gradient">Stick.</span></h1>
-                <p class="animate-up delay-1" style="font-size: 1.25rem; margin-bottom: 2.5rem; line-height: 1.6;">Track your daily progress, maintain unbreakable streaks, and transform your life one day at a time.</p>
-                <div class="hero-actions animate-up delay-2">
-                    <a href="{{ url_for('login') }}" class="btn-large btn-gradient" style="display: inline-flex;">
-                        Start Your Journey <i class="fa-solid fa-arrow-right" style="margin-left: 10px;"></i>
+    <!-- HERO SECTION -->
+    <header class="corp-section" id="home">
+        <div class="hero-grid">
+            <div class="hero-text">
+                <h1><span id="hero-typewriter">Transform Your Life with Daily Consistency</span><span class="typewriter-cursor">|</span></h1>
+                <p>Join thousands of professionals and students who use our platform to build unbreakable habits, track long-term goals, and achieve measurable success through data-driven accountability.</p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('auth_page') }}" class="btn-corporate btn-large">
+                        Start Tracking Free <i class="fa-solid fa-rocket"></i>
+                    </a>
+                    <a href="{{ url_for('login_guest') }}" class="btn-corporate-outline btn-large">
+                        <i class="fa-solid fa-eye"></i> View Sandbox
                     </a>
                 </div>
             </div>
-            <div class="hero-image animate-up delay-1" style="position: relative;">
-                <div class="floating-wrapper" style="position: relative;">
-                    <div style="position: absolute; inset: -20px; background: linear-gradient(135deg, var(--primary), var(--secondary)); filter: blur(50px); opacity: 0.4; border-radius: 30px; z-index: -1;"></div>
-                    <img src="https://images.unsplash.com/photo-1543286386-2e659306cd6c?auto=format&fit=crop&w=800&q=80" alt="Habit Tracking Dashboard" style="width: 100%; height: auto; border-radius: 24px; box-shadow: var(--glass-shadow); border: 1px solid var(--glass-border); transform: perspective(1000px) rotateY(-5deg); transition: transform 0.5s;">
+            <div class="hero-image" style="display: flex; justify-content: center; align-items: center;">
+                <div class="lanyard-wrapper" id="lanyard-wrapper">
+                    <!-- Ribbon Strap hanging from ceiling -->
+                    <div class="lanyard-strap" id="lanyard-strap"></div>
+                    <!-- Metallic Clip -->
+                    <div class="lanyard-clip"></div>
+                    <!-- 3D ID Badge Card -->
+                    <div class="lanyard-card" id="lanyard-card" title="Click to Flip Card">
+                        <div class="lanyard-card-inner" id="lanyard-card-inner">
+                            <!-- FRONT FACE -->
+                            <div class="lanyard-card-front">
+                                <div class="lanyard-hologram" id="lanyard-hologram"></div>
+                                <div class="lanyard-card-header">
+                                    <span class="lanyard-badge-brand"><i class="fa-solid fa-bolt-lightning text-gradient"></i> Consistency.ai</span>
+                                    <div class="lanyard-chip"></div>
+                                </div>
+                                <div class="lanyard-avatar-wrap">
+                                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Naresh" alt="Naresh Kumar" class="lanyard-avatar">
+                                    <span class="lanyard-status-dot" title="Active OS Status"></span>
+                                </div>
+                                <h3 class="lanyard-member-name">Naresh Kumar</h3>
+                                <span class="lanyard-member-role">FOUNDER & ARCHITECT</span>
+
+                                <div class="lanyard-social-pills">
+                                    <a href="https://www.instagram.com/nk_tony_07" target="_blank" class="lanyard-social-pill" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                                    <a href="https://www.linkedin.com/in/naresh-kumar-1172b9346/" target="_blank" class="lanyard-social-pill" title="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
+                                    <a href="mailto:nk6404250@gmail.com" class="lanyard-social-pill" title="Email"><i class="fa-solid fa-envelope"></i></a>
+                                </div>
+
+                                <div class="lanyard-barcode-row">
+                                    <div class="lanyard-barcode-lines"></div>
+                                    <span class="lanyard-id-num">NK-2026-PRO-OS</span>
+                                </div>
+                            </div>
+
+                            <!-- BACK FACE -->
+                            <div class="lanyard-card-back">
+                                <div class="lanyard-hologram"></div>
+                                <div class="lanyard-card-header">
+                                    <span class="lanyard-badge-brand"><i class="fa-solid fa-shield-halved text-cyan"></i> ACCESS LEVEL 5</span>
+                                    <span style="font-size: 0.7rem; color: var(--gold); font-weight: 800;">PASS #007</span>
+                                </div>
+                                <div style="margin: 1rem 0; text-align: center;">
+                                    <i class="fa-solid fa-qrcode" style="font-size: 4.5rem; color: #fff; filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.5));"></i>
+                                </div>
+                                <div style="font-size: 0.72rem; color: var(--text-muted); text-align: center; line-height: 1.5; padding: 0 0.5rem;">
+                                    AUTHORIZED CREATOR ACCESS<br>
+                                    <strong style="color: var(--cyan);">CONSISTENCY TRACKER OS</strong><br>
+                                    <span style="font-size: 0.65rem; color: #94a3b8; margin-top: 4px; display: inline-block;">Click to flip card</span>
+                                </div>
+                                <div class="lanyard-barcode-row" style="margin-top: auto;">
+                                    <div class="lanyard-barcode-lines"></div>
+                                    <span class="lanyard-id-num">SECURITY CLEARANCE: VERIFIED</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-        
-        <!-- Background decoration -->
-        <div class="bg-blob blob-1"></div>
-        <div class="bg-blob blob-2"></div>
-        <div class="bg-blob blob-3"></div>
-        <div class="bg-blob blob-4"></div>
     </header>
 
-    <!-- Scrolling Information Sections -->
-    <main class="info-sections">
-        <!-- Section 1: What Our Website Helps -->
-        <section class="topic-section bg-soft-blue" id="about">
-            <div class="info-row">
-                <div class="info-text scroll-animate scroll-left">
-                <span class="section-tag">The Mission</span>
-                <h2>What ConsistencyTracker Helps You Achieve</h2>
-                <p>We eliminate the chaos of unorganized goals. Our platform acts as your personal digital accountability partner, helping you break down massive, intimidating projects into small, manageable daily habits. Say goodbye to procrastination and hello to unbreakable consistency.</p>
-                <ul class="benefit-list">
-                    <li><i class="fa-solid fa-check text-primary"></i> Laser-focused daily tracking</li>
-                    <li><i class="fa-solid fa-check text-primary"></i> Clear visual progress</li>
-                    <li><i class="fa-solid fa-check text-primary"></i> Reduction in daily anxiety</li>
+    <!-- TRUST / CERTIFICATIONS GRID -->
+    <section class="corp-section bg-gray" id="features">
+        <div class="section-title">
+            <h2>Why Choose Our Platform</h2>
+            <p>We provide enterprise-grade reliability and intelligent insights to ensure your personal goals are met.</p>
+        </div>
+        <div class="trust-grid">
+            <div class="trust-card">
+                <i class="fa-solid fa-shield-halved trust-icon"></i>
+                <h3>Data Privacy</h3>
+                <p>Your habits and goals are encrypted and private. We never share your data.</p>
+            </div>
+            <div class="trust-card">
+                <i class="fa-solid fa-robot trust-icon"></i>
+                <h3>AI Guidance</h3>
+                <p>Receive 24/7 personalized coaching and interventions when you fall behind.</p>
+            </div>
+            <div class="trust-card">
+                <i class="fa-solid fa-chart-pie trust-icon"></i>
+                <h3>Deep Analytics</h3>
+                <p>Track completion rates, streaks, and focus scores in real-time.</p>
+            </div>
+            <div class="trust-card">
+                <i class="fa-solid fa-bolt trust-icon"></i>
+                <h3>Frictionless</h3>
+                <p>Lightning fast UI designed to take less than 30 seconds of your day to use.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- BENEFITS SPLIT -->
+    <section class="corp-section">
+        <div class="benefits-split">
+            <div class="benefits-image">
+                <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80" alt="Team Collaboration" style="width: 100%; border-radius: 16px; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.1);">
+            </div>
+            <div class="benefits-text">
+                <h2>Stop Guessing. Start Tracking.</h2>
+                <p style="color: var(--text-muted); font-size: 1.1rem; margin-top: 1rem;">The difference between setting a goal and achieving it is consistency. Our digital accountability partner breaks massive, intimidating projects into small, manageable daily habits.</p>
+                <ul class="benefit-list-new">
+                    <li><i class="fa-solid fa-check"></i> <strong>Gamified Success:</strong> Feel the dopamine rush of seeing your completion bar hit 100%.</li>
+                    <li><i class="fa-solid fa-check"></i> <strong>Unbreakable Streaks:</strong> Build a chain so long you won't want to break it.</li>
+                    <li><i class="fa-solid fa-check"></i> <strong>Smart Predictions:</strong> Our engine predicts if you are on-pace or falling behind schedule.</li>
                 </ul>
+                <a href="{{ url_for('login') }}" class="btn-corporate-outline">
+                    Explore Features <i class="fa-solid fa-arrow-right"></i>
+                </a>
             </div>
-            <div class="info-image">
-                <div class="floating-wrapper" style="animation-delay: 0.5s; position: relative;">
-                    <img src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=800&q=80" alt="Focus and Productivity" class="glass-img">
-                    <img src="https://images.unsplash.com/photo-1542435503-91dce531b225?auto=format&fit=crop&w=400&q=80" alt="Notepad" class="glass-img" style="position: absolute; bottom: -15%; right: -10%; width: 55%; border: 4px solid rgba(15, 23, 42, 0.9) !important; z-index: 2;">
-                </div>
-            </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Section 2: How To Use -->
-        <section class="topic-section bg-soft-mint">
-            <div class="info-row reverse">
-                <div class="info-text scroll-animate scroll-right">
-                <span class="section-tag text-secondary">Simple Process</span>
-                <h2>How To Use The Platform</h2>
-                <p>We designed the experience to be completely frictionless so you can spend less time managing the app and more time actually doing the work.</p>
-                <div class="steps-container">
-                    <div class="step">
-                        <div class="step-num bg-primary">1</div>
-                        <p><strong>Add a Goal:</strong> Define your work, set a deadline, and pick a schedule.</p>
-                    </div>
-                    <div class="step">
-                        <div class="step-num bg-secondary">2</div>
-                        <p><strong>Check In Daily:</strong> Scroll your beautiful list and click 'Done' when finished.</p>
-                    </div>
-                    <div class="step">
-                        <div class="step-num bg-orange">3</div>
-                        <p><strong>Get Guidance:</strong> Click any goal to get instant AI-driven advice on your progress.</p>
-                    </div>
-                </div>
+    <!-- STATS BANNER -->
+    <section class="stats-banner" id="stats">
+        <div class="stats-grid">
+            <div>
+                <h3 class="stat-counter" data-target="10000" data-suffix="K+">0</h3>
+                <p>Active Users</p>
             </div>
-            <div class="info-image">
-                <div class="floating-wrapper" style="animation-delay: 1s; position: relative;">
-                    <img src="https://images.unsplash.com/photo-1512314889357-e157c22f938d?auto=format&fit=crop&w=800&q=80" alt="Planning and Organization" class="glass-img">
-                    <img src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=400&q=80" alt="Checklist" class="glass-img" style="position: absolute; top: -10%; left: -10%; width: 50%; border: 4px solid rgba(15, 23, 42, 0.9) !important; z-index: 2;">
-                </div>
+            <div>
+                <h3 class="stat-counter" data-target="5000000" data-suffix="M+">0</h3>
+                <p>Habits Tracked</p>
             </div>
-        </section>
+            <div>
+                <h3 class="stat-counter" data-target="95" data-suffix="%">0</h3>
+                <p>Goal Completion Rate</p>
+            </div>
+            <div>
+                <h3>24/7</h3>
+                <p>AI Support Availability</p>
+            </div>
+        </div>
+    </section>
 
-        <!-- Section 3: Benefits -->
-        <section class="topic-section bg-soft-peach" id="features">
-            <div class="info-row">
-                <div class="info-text scroll-animate scroll-left">
-                <span class="section-tag text-orange">The Benefits</span>
-                <h2>Why Users Love Our System</h2>
-                <p>Those who track their consistency see a 300% increase in goal completion rates. By using our platform, you aren't just logging tasks—you are building an identity of success.</p>
-                <ul class="benefit-list">
-                    <li><i class="fa-solid fa-star text-gold"></i> <strong>Gamified Success:</strong> Feel the dopamine rush of seeing your completion bar hit 100%.</li>
-                    <li><i class="fa-solid fa-bolt text-gold"></i> <strong>Smart Interventions:</strong> AI guidance keeps you on track when you fall behind.</li>
-                    <li><i class="fa-solid fa-shield-halved text-gold"></i> <strong>Unbreakable Streaks:</strong> Build a chain so long you won't want to break it.</li>
-                </ul>
-            </div>
-            <div class="info-image">
-                <div class="floating-wrapper" style="animation-delay: 1.5s; position: relative;">
-                    <img src="https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=800&q=80" alt="Success and Growth" class="glass-img">
-                    <img src="https://images.unsplash.com/photo-1494178270175-e96de2971df9?auto=format&fit=crop&w=400&q=80" alt="Achievement" class="glass-img" style="position: absolute; bottom: -15%; right: 10%; width: 60%; border: 4px solid rgba(15, 23, 42, 0.9) !important; z-index: 2;">
-                </div>
-            </div>
-        </section>
-
-        <!-- Section 4: Deep Analytics -->
-        <section class="topic-section bg-soft-purple">
-            <div class="info-row reverse">
-                <div class="info-text scroll-animate scroll-right">
-                <span class="section-tag" style="color: var(--purple); background: rgba(147, 51, 234, 0.1);">Analytics Engine</span>
-                <h2>Deep Project Insights</h2>
-                <p>We don't just tell you "yes" or "no". Our backend engine calculates precise completion percentages based on your custom start and end dates. We predict if you are on-pace, falling behind, or ahead of schedule, giving you the real-time feedback required to finish massive projects.</p>
-                <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-                    <div style="background: var(--card-bg); border: 1px solid var(--glass-border); padding: 1rem; border-radius: 12px; text-align: center; flex: 1;">
-                        <h3 style="color: var(--primary); font-size: 2rem; margin-bottom: 0.5rem;">98%</h3>
-                        <p style="font-size: 0.8rem; margin: 0; text-transform: uppercase;">Accuracy</p>
-                    </div>
-                    <div style="background: var(--card-bg); border: 1px solid var(--glass-border); padding: 1rem; border-radius: 12px; text-align: center; flex: 1;">
-                        <h3 style="color: var(--secondary); font-size: 2rem; margin-bottom: 0.5rem;">24/7</h3>
-                        <p style="font-size: 0.8rem; margin: 0; text-transform: uppercase;">AI Tracking</p>
+    <!-- TESTIMONIALS -->
+    <section class="corp-section bg-gray" id="testimonials">
+        <div class="section-title">
+            <h2>What Our Users Say</h2>
+            <p>Real results from professionals who transformed their routines.</p>
+        </div>
+        <div class="test-grid">
+            <div class="test-card">
+                <i class="fa-solid fa-quote-right quote-icon"></i>
+                <p>"This platform completely changed how I approach my daily work. The AI guidance keeps me accountable when I feel like procrastinating."</p>
+                <div class="test-author">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" alt="User">
+                    <div>
+                        <h4>Sarah Jenkins</h4>
+                        <span>Software Engineer</span>
                     </div>
                 </div>
             </div>
-            <div class="info-image">
-                <div class="floating-wrapper" style="animation-delay: 0.2s; position: relative;">
-                    <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80" alt="Data and Analytics" class="glass-img">
-                    <img src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=400&q=80" alt="Graphs" class="glass-img" style="position: absolute; top: 10%; left: -15%; width: 50%; border: 4px solid rgba(15, 23, 42, 0.9) !important; z-index: 2;">
-                </div>
-            </div>
-        </section>
-
-        <!-- Section 5: FAQ -->
-        <section class="topic-section bg-white" id="faq">
-            <div class="info-row" style="grid-template-columns: 1fr; text-align: center; max-width: 800px; margin: 0 auto; gap: 2rem;">
-                <div class="scroll-animate scroll-up">
-                <span class="section-tag" style="background: rgba(16, 185, 129, 0.1); color: var(--green);">Got Questions?</span>
-                <h2>Frequently Asked Questions</h2>
-            </div>
-            <div class="faq-grid scroll-animate scroll-up" style="display: flex; flex-direction: column; gap: 1rem; text-align: left;">
-                <div style="background: var(--card-bg); border: 1px solid var(--glass-border); padding: 1.5rem; border-radius: 16px;">
-                    <h4 style="font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--text-main);">Is this platform entirely free?</h4>
-                    <p style="color: var(--text-muted); margin: 0; line-height: 1.5;">Yes! ConsistencyTracker is completely free to use. Just login with your Google account and start building unbreakable habits today.</p>
-                </div>
-                <div style="background: var(--card-bg); border: 1px solid var(--glass-border); padding: 1.5rem; border-radius: 16px;">
-                    <h4 style="font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--text-main);">Can I track long-term projects instead of daily habits?</h4>
-                    <p style="color: var(--text-muted); margin: 0; line-height: 1.5;">Absolutely. You can set a Start Date and End Date. Our system will track your daily check-ins and compute your overall progress percentage against your deadline.</p>
-                </div>
-                <div style="background: var(--card-bg); border: 1px solid var(--glass-border); padding: 1.5rem; border-radius: 16px;">
-                    <h4 style="font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--text-main);">How does the Smart Guidance work?</h4>
-                    <p style="color: var(--text-muted); margin: 0; line-height: 1.5;">When you click on a specific habit, our system instantly analyzes your consistency rate versus your remaining days and provides an automated, actionable insight to keep you on track.</p>
-                </div>
-            </div>
-        </section>
-        
-        <!-- Footer / All Details -->
-        <footer class="app-footer" style="padding: 4rem 5%; background: rgba(255, 255, 255, 0.8); border-top: 1px solid var(--glass-border); text-align: left; position: relative; z-index: 10;">
-            <div style="max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 3rem;">
-                
-                <div class="footer-brand scroll-animate scroll-up">
-                    <div class="logo" style="margin-bottom: 1rem; font-size: 1.5rem;">
-                        <i class="fa-solid fa-layer-group"></i> ConsistencyTracker
-                    </div>
-                    <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 1.5rem;">Your ultimate digital accountability partner. Break down massive goals into daily habits and transform your life, one day at a time.</p>
-                    <div class="social-links" style="display: flex; gap: 1rem;">
-                        <a href="#" class="btn-icon" style="color: var(--primary); border-color: var(--primary);"><i class="fa-brands fa-twitter"></i></a>
-                        <a href="https://www.instagram.com/nk_tony_07" target="_blank" rel="noopener noreferrer" class="btn-icon" style="color: var(--secondary); border-color: var(--secondary);"><i class="fa-brands fa-instagram"></i></a>
-                        <a href="https://www.linkedin.com/in/naresh-kumar-1172b9346/" target="_blank" rel="noopener noreferrer" class="btn-icon" style="color: var(--blue); border-color: var(--blue);"><i class="fa-brands fa-linkedin-in"></i></a>
+            <div class="test-card">
+                <i class="fa-solid fa-quote-right quote-icon"></i>
+                <p>"The streaks feature is incredibly addicting. I haven't missed a morning workout in 6 months thanks to the gamification here."</p>
+                <div class="test-author">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Marcus" alt="User">
+                    <div>
+                        <h4>Marcus Wright</h4>
+                        <span>Fitness Coach</span>
                     </div>
                 </div>
-
-                <div class="footer-links scroll-animate scroll-up" style="animation-delay: 0.2s;">
-                    <h3 style="color: var(--text-main); margin-bottom: 1.5rem; font-size: 1.2rem;">Quick Links</h3>
-                    <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.8rem;">
-                        <li><a href="#home" style="color: var(--text-muted); transition: color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-muted)'">Home</a></li>
-                        <li><a href="#about" style="color: var(--text-muted); transition: color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-muted)'">About Us</a></li>
-                        <li><a href="#features" style="color: var(--text-muted); transition: color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-muted)'">Features</a></li>
-                        <li><a href="#faq" style="color: var(--text-muted); transition: color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-muted)'">FAQ</a></li>
-                    </ul>
+            </div>
+            <div class="test-card">
+                <i class="fa-solid fa-quote-right quote-icon"></i>
+                <p>"As a student managing multiple projects, the deep analytics help me see exactly where I'm falling behind before it's too late."</p>
+                <div class="test-author">
+                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Emily" alt="User">
+                    <div>
+                        <h4>Emily Chen</h4>
+                        <span>University Student</span>
+                    </div>
                 </div>
+            </div>
+        </div>
+    </section>
 
-                <div class="footer-contact scroll-animate scroll-up" style="animation-delay: 0.4s;">
-                    <h3 style="color: var(--text-main); margin-bottom: 1.5rem; font-size: 1.2rem;">Contact Us</h3>
-                    <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1rem;">
-                        <li style="display: flex; align-items: flex-start; gap: 1rem; color: var(--text-muted);">
-                            <i class="fa-solid fa-user" style="color: var(--blue); margin-top: 5px;"></i>
-                            <span><strong>A Nareshkumar</strong><br>B.Tech Student, NK Industry</span>
-                        </li>
-                        <li style="display: flex; align-items: flex-start; gap: 1rem; color: var(--text-muted);">
-                            <i class="fa-solid fa-location-dot" style="color: var(--primary); margin-top: 5px;"></i>
-                            <span>418/karambakkudi<br>pudukkottai (622304)</span>
-                        </li>
-                        <li style="display: flex; align-items: center; gap: 1rem; color: var(--text-muted);">
-                            <i class="fa-solid fa-envelope" style="color: var(--secondary);"></i>
-                            <a href="mailto:nk6404250@gmail.com" style="color: inherit;">nk6404250@gmail.com</a>
-                        </li>
-                    </ul>
+    <!-- CREATOR 3D CARD SECTION (CONNECT) -->
+    <section class="corp-section" id="connect" style="background: var(--section-bg); padding: 5rem 5% 6rem; text-align: center;">
+        <div class="section-title">
+            <h2>Connect With The Creator</h2>
+            <p>Built with passion for peak human performance, habit loops, and AI productivity</p>
+        </div>
+        <div style="display: flex; justify-content: center; align-items: center; margin-top: 2rem;">
+            <div class="uiverse-3d-parent">
+                <div class="card">
+                    <div class="logo">
+                        <span class="circle circle1"></span>
+                        <span class="circle circle2"></span>
+                        <span class="circle circle3"></span>
+                        <span class="circle circle4"></span>
+                        <span class="circle circle5">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29.667 31.69" class="svg">
+                                <path id="Path_6" data-name="Path 6" d="M12.827,1.628A1.561,1.561,0,0,1,14.31,0h2.964a1.561,1.561,0,0,1,1.483,1.628v11.9a9.252,9.252,0,0,1-2.432,6.852q-2.432,2.409-6.963,2.409T2.4,20.452Q0,18.094,0,13.669V1.628A1.561,1.561,0,0,1,1.483,0h2.98A1.561,1.561,0,0,1,5.947,1.628V13.191a5.635,5.635,0,0,0,.85,3.451,3.153,3.153,0,0,0,2.632,1.094,3.032,3.032,0,0,0,2.582-1.076,5.836,5.836,0,0,0,.816-3.486Z" transform="translate(0 0)"></path>
+                                <path id="Path_7" data-name="Path 7" d="M75.207,20.857a1.561,1.561,0,0,1-1.483,1.628h-2.98a1.561,1.561,0,0,1-1.483-1.628V1.628A1.561,1.561,0,0,1,70.743,0h2.98a1.561,1.561,0,0,1,1.483,1.628Z" transform="translate(-45.91 0)"></path>
+                                <path id="Path_8" data-name="Path 8" d="M0,80.018A1.561,1.561,0,0,1,1.483,78.39h26.7a1.561,1.561,0,0,1,1.483,1.628v2.006a1.561,1.561,0,0,1-1.483,1.628H1.483A1.561,1.561,0,0,1,0,82.025Z" transform="translate(0 -51.963)"></path>
+                            </svg>
+                        </span>
+                    </div>
+                    <div class="glass"></div>
+                    <div class="content">
+                        <span class="title">Naresh Kumar</span>
+                        <span class="text">Creator of Consistency Tracker &bull; Connect via Instagram & LinkedIn</span>
+                    </div>
+                    <div class="bottom">
+                        <div class="social-buttons-container">
+                            <a href="https://www.instagram.com/nk_tony_07" target="_blank" class="social-button" title="Instagram">
+                                <i class="fa-brands fa-instagram" style="color:#047857; font-size:14px;"></i>
+                            </a>
+                            <a href="https://www.linkedin.com/in/naresh-kumar-1172b9346/" target="_blank" class="social-button" title="LinkedIn">
+                                <i class="fa-brands fa-linkedin-in" style="color:#047857; font-size:14px;"></i>
+                            </a>
+                            <a href="mailto:nk6404250@gmail.com" class="social-button" title="Email Naresh">
+                                <i class="fa-solid fa-envelope" style="color:#047857; font-size:14px;"></i>
+                            </a>
+                        </div>
+                        <a href="{{ url_for('auth_page') }}" class="view-more" style="text-decoration:none;">
+                            <button class="view-more-button">View App</button>
+                            <svg class="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+                        </a>
+                    </div>
                 </div>
+            </div>
+        </div>
+    </section>
 
+    <!-- CORPORATE FOOTER -->
+    <footer class="corp-footer">
+        <div class="footer-grid">
+            <div class="footer-brand">
+                <div class="logo" style="font-size: 1.5rem; font-weight: 800; color: white; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-layer-group" style="color: var(--primary);"></i> ConsistencyTracker
+                </div>
+                <p style="margin-bottom: 1.5rem; line-height: 1.6;">Your ultimate digital accountability partner. We combine human psychology with artificial intelligence to help you build unbreakable habits.</p>
+                <div class="footer-socials">
+                    <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                    <a href="https://www.linkedin.com/in/naresh-kumar-1172b9346/" target="_blank"><i class="fa-brands fa-linkedin-in"></i></a>
+                    <a href="https://www.instagram.com/nk_tony_07" target="_blank"><i class="fa-brands fa-instagram"></i></a>
+                </div>
             </div>
             
-            <div style="max-width: 1200px; margin: 3rem auto 0; padding-top: 2rem; border-top: 1px solid rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; color: var(--text-muted); font-size: 0.9rem;">
-                <p>&copy; 2026 NK Industry. All rights reserved.</p>
-                <div style="display: flex; gap: 1.5rem;">
-                    <a href="#" style="color: inherit;">Privacy Policy</a>
-                    <a href="#" style="color: inherit;">Terms of Service</a>
-                </div>
+            <div class="footer-links">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#stats">Impact</a></li>
+                    <li><a href="#testimonials">Reviews</a></li>
+                </ul>
             </div>
-        </footer>
-    </main>
+            
+            <div class="footer-links">
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="#">Help Center</a></li>
+                    <li><a href="#">Privacy Policy</a></li>
+                    <li><a href="#">Terms of Service</a></li>
+                    <li><a href="#">API Documentation</a></li>
+                </ul>
+            </div>
+            
+            <div class="footer-links">
+                <h4>Contact Us</h4>
+                <ul>
+                    <li style="display: flex; gap: 0.8rem; margin-bottom: 1rem;">
+                        <i class="fa-solid fa-location-dot" style="color: var(--primary); margin-top: 4px;"></i>
+                        <span>418/karambakkudi<br>pudukkottai (622304)</span>
+                    </li>
+                    <li style="display: flex; gap: 0.8rem; align-items: center;">
+                        <i class="fa-solid fa-envelope" style="color: var(--primary);"></i>
+                        <a href="mailto:nk6404250@gmail.com">nk6404250@gmail.com</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 2rem; text-align: center; font-size: 0.9rem;">
+            &copy; 2026 NK Industry. All rights reserved.
+        </div>
+    </footer>
 </div>
 {% endblock %}

@@ -1,0 +1,76 @@
+<aside class="sidebar glass-panel">
+    <div class="sidebar-brand">
+        <div class="brand-icon-box">
+            <i class="fa-solid fa-bolt-lightning text-gradient"></i>
+        </div>
+        <div class="brand-text">
+            <h2>Consistency<span class="text-gradient">.ai</span></h2>
+            <span class="badge-pro">PRO OS</span>
+        </div>
+    </div>
+    
+    <div class="user-card-pill">
+        <div class="avatar-ring">
+            <div class="avatar">{{ user.name[0]|upper if user else 'U' }}</div>
+            <span class="status-indicator"></span>
+        </div>
+        <div class="user-meta">
+            <h4>{{ user.name if user else 'User' }}</h4>
+            <p>{{ user.email if user else 'pro@consistency.ai' }}</p>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section-label">MAIN MENU</div>
+        <a href="/dashboard" class="nav-item {% if request.path == '/dashboard' %}active{% endif %}">
+            <div class="nav-icon"><i class="fa-solid fa-chart-pie"></i></div>
+            <span>Dashboard</span>
+        </a>
+        <a href="/study" class="nav-item {% if request.path == '/study' %}active{% endif %}">
+            <div class="nav-icon"><i class="fa-solid fa-fire-flame-curved text-orange"></i></div>
+            <span>Focus Room</span>
+        </a>
+
+        <div class="nav-section-label">AI SUITE</div>
+        <a href="javascript:void(0)" onclick="startVoiceTracker()" class="nav-item">
+            <div class="nav-icon"><i class="fa-solid fa-microphone text-purple"></i></div>
+            <span>Voice Tracker</span>
+        </a>
+
+        <a href="javascript:void(0)" class="nav-item open-ai-coach-trigger" title="AI Personal Life Coach">
+            <div class="nav-icon"><i class="fa-solid fa-user-tie text-gold"></i></div>
+            <span>AI Life Coach</span>
+        </a>
+        <a href="javascript:void(0)" class="nav-item open-ai-gen-trigger" title="AI Habit Generator">
+            <div class="nav-icon"><i class="fa-solid fa-wand-magic-sparkles text-secondary"></i></div>
+            <span>Habit AI Gen</span>
+        </a>
+
+        <div class="nav-section-label">ANALYTICS & SOCIAL</div>
+        <a href="javascript:void(0)" onclick="filterCategory('Calendar')" class="nav-item category-link" data-category="Calendar">
+            <div class="nav-icon"><i class="fa-solid fa-calendar-check text-cyan"></i></div>
+            <span>Heatmap Schedule</span>
+        </a>
+        <a href="javascript:void(0)" id="export-btn" class="nav-item">
+            <div class="nav-icon"><i class="fa-solid fa-file-invoice text-emerald"></i></div>
+            <span>Weekly AI Report</span>
+        </a>
+        <a href="javascript:void(0)" onclick="showComingSoon('Friend Challenge')" class="nav-item">
+            <div class="nav-icon"><i class="fa-solid fa-trophy text-orange"></i></div>
+            <span>Leaderboard</span>
+        </a>
+
+        <div class="nav-footer">
+            <button type="button" class="nav-item theme-toggle-btn" onclick="window.toggleTheme()" style="width: 100%; border: none; background: transparent; text-align: left; cursor: pointer; color: inherit;" title="Toggle Light / Dark Golden Theme">
+                <div class="nav-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+                <span id="theme-text-hero">Dark Golden Mode</span>
+            </button>
+
+            <a href="{{ url_for('logout') }}" class="nav-item logout-item">
+                <div class="nav-icon"><i class="fa-solid fa-arrow-right-from-bracket"></i></div>
+                <span>Logout</span>
+            </a>
+        </div>
+    </nav>
+</aside>
+

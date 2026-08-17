@@ -4,158 +4,420 @@
 
 {% block content %}
 <div class="dashboard-layout">
-    <!-- Sidebar -->
-    <aside class="sidebar glass">
-        <div class="sidebar-header">
-            <i class="fa-solid fa-layer-group text-gradient"></i>
-            <h2>Tracker</h2>
-        </div>
-        
-        <div class="user-profile">
-            <div class="avatar">{{ user.name[0] }}</div>
-            <div class="user-info">
-                <h4>{{ user.name }}</h4>
-                <p>{{ user.email }}</p>
-            </div>
-        </div>
+    <!-- Modern Glass Sidebar -->
+    {% include 'sidebar.html' %}
 
-        <nav class="sidebar-nav">
-            <a href="#" class="active"><i class="fa-solid fa-chart-line"></i> Dashboard</a>
-            <a href="#" id="export-btn"><i class="fa-solid fa-download"></i> Export Report</a>
-            <a href="{{ url_for('logout') }}" class="text-red"><i class="fa-solid fa-sign-out-alt"></i> Logout</a>
-        </nav>
-    </aside>
-
-    <!-- Main Content -->
+    <!-- Main Content Area -->
     <main class="dashboard-main">
-        <header class="top-header">
-            <h1>Welcome back, {{ user.name.split(' ')[0] }}! 👋</h1>
-            <div class="date-display" id="current-date"></div>
+        
+        <!-- Top Hero Bar -->
+        <header class="top-hero-bar glass-panel animate-fade-down">
+            <div class="hero-welcome">
+                <div class="welcome-badge"><i class="fa-solid fa-sparkles text-gradient"></i> AI OS ACTIVE</div>
+                <h1>Welcome back, <span class="text-gradient">{{ user.name.split(' ')[0] if user and user.name else 'User' }}</span> <span class="wave-emoji">👋</span></h1>
+                <p class="date-subtitle" id="current-date">Loading date...</p>
+            </div>
+            
+            <div class="hero-actions">
+                <button class="theme-toggle-btn theme-toggle-topbar-pill" id="theme-toggle-hero" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+                    <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+                    <span id="theme-text-hero">Dark Golden Mode</span>
+                </button>
+
+                <button class="btn-icon-pill open-ai-gen-trigger" title="Generate Habits with AI">
+                    <i class="fa-solid fa-wand-magic-sparkles text-gradient"></i>
+                </button>
+                <button class="btn-glow" id="open-add-modal">
+                    <i class="fa-solid fa-plus"></i> <span>New Habit</span>
+                </button>
+            </div>
         </header>
 
-        <!-- Stats Row -->
+        <!-- Stats Grid (4 Glowing Cards) -->
         <div class="stats-grid">
-            <div class="stat-card glass animate-up">
-                <div class="stat-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
-                <div class="stat-info">
-                    <p>Current Streak</p>
-                    <h3 id="current-streak">0 days</h3>
+            <div class="stat-card glass-panel animate-card delay-1">
+                <div class="stat-glow glow-orange"></div>
+                <div class="stat-icon-wrapper bg-orange">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
                 </div>
-            </div>
-            
-            <div class="stat-card glass animate-up delay-1">
-                <div class="stat-icon bg-gold"><i class="fa-solid fa-trophy"></i></div>
-                <div class="stat-info">
-                    <p>Longest Streak</p>
-                    <h3 id="longest-streak">0 days</h3>
-                </div>
-            </div>
-            
-            <div class="stat-card glass animate-up delay-2">
-                <div class="stat-icon bg-green"><i class="fa-solid fa-check-double"></i></div>
-                <div class="stat-info">
-                    <p>Total Completed</p>
-                    <h3 id="total-completed">0</h3>
+                <div class="stat-content">
+                    <span class="stat-label">Current Streak</span>
+                    <h3 class="stat-value" id="current-streak">0</h3>
+                    <span class="stat-trend positive"><i class="fa-solid fa-arrow-trend-up"></i> Days on fire</span>
                 </div>
             </div>
 
-            <div class="stat-card glass animate-up delay-3">
-                <div class="stat-icon" style="background: rgba(0,255,255,0.1); color: var(--secondary);"><i class="fa-solid fa-percent"></i></div>
-                <div class="stat-info">
-                    <p>Consistency</p>
-                    <h3 id="consistency-score">0%</h3>
+            <div class="stat-card glass-panel animate-card delay-2">
+                <div class="stat-glow glow-gold"></div>
+                <div class="stat-icon-wrapper bg-gold">
+                    <i class="fa-solid fa-crown"></i>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-label">Longest Streak</span>
+                    <h3 class="stat-value" id="longest-streak">0</h3>
+                    <span class="stat-trend neutral"><i class="fa-solid fa-award"></i> Personal Best</span>
+                </div>
+            </div>
+
+            <div class="stat-card glass-panel animate-card delay-3">
+                <div class="stat-glow glow-emerald"></div>
+                <div class="stat-icon-wrapper bg-emerald">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-label">Completed Tasks</span>
+                    <h3 class="stat-value" id="total-completed">0</h3>
+                    <span class="stat-trend positive"><i class="fa-solid fa-check-double"></i> Total finished</span>
+                </div>
+            </div>
+
+            <div class="stat-card glass-panel animate-card delay-4">
+                <div class="stat-glow glow-cyan"></div>
+                <div class="stat-icon-wrapper bg-cyan">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-label">Focus Score</span>
+                    <h3 class="stat-value" id="consistency-score">0%</h3>
+                    <span class="stat-trend positive"><i class="fa-solid fa-chart-line"></i> Consistency Rate</span>
                 </div>
             </div>
         </div>
 
-        <!-- AI Suggestion -->
-        <div class="ai-suggestion-box glass animate-up delay-3">
-            <i class="fa-solid fa-robot text-purple"></i>
-            <p id="ai-suggestion-text">Loading insights...</p>
+        <!-- AI Insights Banner -->
+        <div class="ai-insight-wrapper">
+            <div class="ai-insight-card glass-panel animate-card delay-2">
+                <div class="card-glow glow-purple"></div>
+                <div class="ai-avatar-ring">
+                    <i class="fa-solid fa-brain-circuit text-purple"></i>
+                </div>
+                <div class="ai-content">
+                    <div class="widget-tag text-purple"><i class="fa-solid fa-sparkles"></i> AI Life Coach</div>
+                    <h3 class="widget-title">Daily Personalized Insight</h3>
+                    <p id="ai-suggestion-text" class="ai-text">Loading your personalized daily wisdom...</p>
+                </div>
+                <button class="ai-refresh-btn open-ai-coach-trigger" title="Ask AI Coach">
+                    <i class="fa-solid fa-comments text-gold"></i> Coach
+                </button>
+            </div>
         </div>
 
-        <!-- Habits Section (Full Width) -->
-        <div class="habits-section animate-up delay-4" style="padding: 0; background: transparent; border: none; box-shadow: none; margin-bottom: 3rem;">
-            <div class="section-header" style="margin-bottom: 2rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem;">
-                <h2 style="font-size: 2.5rem; font-weight: 800; letter-spacing: -1px; text-transform: uppercase;">Your Works</h2>
-                <button class="btn-icon" id="open-add-modal" style="transform: scale(1.2); background: var(--primary); color: #fff; border: none;"><i class="fa-solid fa-plus"></i></button>
+        <!-- Today's Action Plan (Habits List with Tabs & Search) -->
+        <div class="habits-section-card glass-panel animate-card delay-3">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="fa-solid fa-list-check text-gradient"></i> Today's Action Plan</h2>
+                    <p class="section-subtitle">Track, check off, and maintain your momentum</p>
+                </div>
+                <div class="action-buttons-group">
+                    <div class="search-input-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="habit-search-input" placeholder="Search habits..." class="search-input">
+                    </div>
+                    <button class="btn-icon-pill open-ai-gen-trigger" id="open-ai-gen-btn-header" title="AI Habit Generator">
+                        <i class="fa-solid fa-wand-magic-sparkles text-secondary"></i>
+                    </button>
+                    <button class="btn-action-primary" id="open-add-modal-2" onclick="document.getElementById('add-modal').style.display='flex'">
+                        <i class="fa-solid fa-plus"></i> Add Habit
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Tabs -->
+            <div class="filter-tabs-container">
+                <button class="filter-tab active" data-filter="all">
+                    <span>All Habits</span>
+                    <span class="tab-badge" id="badge-count-all">0</span>
+                </button>
+                <button class="filter-tab" data-filter="Morning">
+                    <span>🌅 Morning</span>
+                    <span class="tab-badge" id="badge-count-morning">0</span>
+                </button>
+                <button class="filter-tab" data-filter="Afternoon">
+                    <span>☀️ Afternoon</span>
+                    <span class="tab-badge" id="badge-count-afternoon">0</span>
+                </button>
+                <button class="filter-tab" data-filter="Evening">
+                    <span>🌙 Evening</span>
+                    <span class="tab-badge" id="badge-count-evening">0</span>
+                </button>
+                <button class="filter-tab" data-filter="completed">
+                    <span>✅ Completed</span>
+                    <span class="tab-badge" id="badge-count-completed">0</span>
+                </button>
             </div>
             
-            <div class="habits-list" id="habits-container" style="display: flex; flex-direction: column; gap: 1.5rem;">
-                <!-- Habits injected here via JS -->
-                <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+            <div class="habits-list" id="habits-container">
+                <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading habits...</div>
             </div>
         </div>
 
-        <!-- Main Grid for Chart -->
-        <div class="main-grid">
-            <div style="display: none;"></div>
-
-            <!-- Chart & Gamification -->
-            <div class="side-section animate-up delay-5">
-                <div class="chart-container glass">
-                    <h2>Weekly Progress</h2>
-                    <canvas id="progressChart"></canvas>
+        <!-- Analytics Grid (Weekly Progress Chart + 30-Day Heatmap) -->
+        <div class="analytics-grid">
+            <div class="widget-card glass-panel animate-card delay-4">
+                <div class="widget-header">
+                    <h3><i class="fa-solid fa-chart-area text-gold"></i> Weekly Progress Trends</h3>
+                    <span class="widget-subtitle">Habits completed per day</span>
                 </div>
-                
-                <div class="badges-container glass mt-4">
-                    <h2>Your Badges</h2>
-                    <div class="badges-grid" id="badges-grid">
-                        <div class="badge locked" id="badge-7"><i class="fa-solid fa-medal"></i> 7 Days</div>
-                        <div class="badge locked" id="badge-30"><i class="fa-solid fa-crown"></i> 30 Days</div>
-                        <div class="badge locked" id="badge-100"><i class="fa-solid fa-gem"></i> 100 Days</div>
+                <div class="chart-container" style="position: relative; height: 220px; width: 100%;">
+                    <canvas id="weekly-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="widget-card glass-panel animate-card delay-4">
+                <div class="widget-header">
+                    <h3><i class="fa-solid fa-calendar-days text-cyan"></i> 30-Day Consistency Heatmap</h3>
+                    <span class="widget-subtitle">Daily activity intensity</span>
+                </div>
+                <div class="heatmap-container" id="heatmap-grid">
+                    <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading heatmap...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Today's Schedule Row -->
+        <div class="schedule-section-wrapper">
+            <div class="widget-card glass-panel animate-card delay-4" style="width: 100%;">
+                <div class="widget-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3><i class="fa-solid fa-clock-three text-cyan"></i> Today's Schedule Timeline</h3>
+                        <p class="section-subtitle" style="margin: 2px 0 0 0;">Time-slotted habits for structured execution</p>
+                    </div>
+                    <button class="add-schedule-plus-btn" id="open-schedule-add-btn" title="Add Schedule Time" onclick="document.getElementById('add-modal').style.display='flex'">
+                        <i class="fa-solid fa-plus"></i> <span>Add Schedule</span>
+                    </button>
+                </div>
+                <ul id="schedule-list" class="schedule-list">
+                    <li class="schedule-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading schedule...</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Achievements & Badges Matrix -->
+        <div class="achievements-section-wrapper">
+            <div class="widget-card glass-panel animate-card delay-5" style="width: 100%;">
+                <div class="widget-header">
+                    <h3><i class="fa-solid fa-trophy-star text-gold"></i> Achievements & Milestones</h3>
+                    <span class="widget-subtitle">Unlock badges by keeping your momentum high</span>
+                </div>
+                <div class="badges-grid" id="badges-grid">
+                    <div class="badge-item locked" id="badge-7">
+                        <div class="badge-icon bg-orange"><i class="fa-solid fa-fire"></i></div>
+                        <div class="badge-info">
+                            <h4>7 Day Streak</h4>
+                            <div class="badge-progress-bar"><div class="badge-progress-fill" style="width:0%"></div></div>
+                        </div>
+                        <span class="badge-count">0/7</span>
+                    </div>
+
+                    <div class="badge-item locked" id="badge-30">
+                        <div class="badge-icon bg-gold"><i class="fa-solid fa-crown"></i></div>
+                        <div class="badge-info">
+                            <h4>30 Day Streak</h4>
+                            <div class="badge-progress-bar"><div class="badge-progress-fill" style="width:0%"></div></div>
+                        </div>
+                        <span class="badge-count">0/30</span>
+                    </div>
+
+                    <div class="badge-item locked" id="badge-100">
+                        <div class="badge-icon bg-cyan"><i class="fa-solid fa-gem"></i></div>
+                        <div class="badge-info">
+                            <h4>100 Day Streak</h4>
+                            <div class="badge-progress-bar"><div class="badge-progress-fill" style="width:0%"></div></div>
+                        </div>
+                        <span class="badge-count">0/100</span>
                     </div>
                 </div>
             </div>
-            
         </div>
+
+        <!-- Feature Quick Navigation Cards -->
+        <div class="quick-cards-grid">
+            <a href="{{ url_for('roadmap_page') }}" class="feature-card glass-panel animate-card delay-5">
+                <div class="feature-icon-box bg-purple"><i class="fa-solid fa-map-location-dot"></i></div>
+                <h3>AI Career Roadmap</h3>
+                <p>Personalized step-by-step learning path</p>
+            </a>
+
+            <a href="{{ url_for('study_page') }}" class="feature-card glass-panel animate-card delay-5">
+                <div class="feature-icon-box bg-emerald"><i class="fa-solid fa-book-open-reader"></i></div>
+                <h3>Focus Study Room</h3>
+                <p>Interactive study timer & milestone tracker</p>
+            </a>
+
+            <div class="feature-card glass-panel animate-card delay-5" onclick="showComingSoon('Friend Leaderboards & Challenges')">
+                <div class="feature-icon-box bg-orange"><i class="fa-solid fa-user-group"></i></div>
+                <h3>Friend Challenge</h3>
+                <p>Compete & share daily streaks with friends</p>
+            </div>
+        </div>
+
     </main>
 </div>
 
-<!-- Add Habit Modal -->
+<!-- Create New Habit Modal -->
 <div class="modal-overlay" id="add-modal">
-    <div class="modal glass">
+    <div class="modal-card glass-panel">
         <div class="modal-header">
-            <h3>Create New Habit</h3>
-            <button class="close-btn" id="close-modal"><i class="fa-solid fa-times"></i></button>
+            <h3><i class="fa-solid fa-sparkles text-gradient"></i> Create New Habit</h3>
+            <button class="close-btn" id="close-modal"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="modal-body">
-            <input type="text" id="new-habit-name" placeholder="e.g. Read 10 pages, Workout..." class="input-field mb-3" style="margin-bottom: 1rem;">
-            <select id="habit-schedule" class="input-field mb-3">
-                <option value="Anytime">Anytime</option>
-                <option value="Morning">Morning</option>
-                <option value="Afternoon">Afternoon</option>
-                <option value="Evening">Evening</option>
-            </select>
-            <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
-                <div style="flex: 1;">
-                    <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">Start Date (Optional)</label>
-                    <input type="date" id="work-start" class="input-field">
+            <div class="form-group">
+                <label>Habit Name</label>
+                <input type="text" id="new-habit-name" placeholder="e.g. Read 20 mins, Python Coding..." class="input-field-modern">
+            </div>
+
+            <div class="form-group">
+                <label>Target Time Slot</label>
+                <select id="habit-schedule" class="input-field-modern">
+                    <option value="Anytime">Anytime</option>
+                    <option value="Morning">Morning</option>
+                    <option value="Afternoon">Afternoon</option>
+                    <option value="Evening">Evening</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group flex-1">
+                    <label><i class="fa-regular fa-clock text-purple"></i> Start Time (Optional)</label>
+                    <input type="time" id="habit-start-time" class="input-field-modern">
                 </div>
-                <div style="flex: 1;">
-                    <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; display: block;">End Date (Optional)</label>
-                    <input type="date" id="work-end" class="input-field">
+                <div class="form-group flex-1">
+                    <label><i class="fa-solid fa-clock text-cyan"></i> End Time (Optional)</label>
+                    <input type="time" id="habit-end-time" class="input-field-modern">
                 </div>
             </div>
-            <button class="btn-primary w-100 mt-3" id="save-habit-btn" style="margin-top: 1.5rem;">Save Habit</button>
+
+            <div class="form-row">
+                <div class="form-group flex-1">
+                    <label>Start Date (Optional)</label>
+                    <input type="date" id="work-start" class="input-field-modern">
+                </div>
+                <div class="form-group flex-1">
+                    <label>End Date (Optional)</label>
+                    <input type="date" id="work-end" class="input-field-modern">
+                </div>
+            </div>
+
+            <button class="btn-glow w-100 mt-4" id="save-habit-btn">Save & Launch Habit</button>
         </div>
-</div>
+    </div>
 </div>
 
 <!-- Toast Notification -->
-<div id="toast-notification" class="toast glass" style="display: none;">
+<div id="toast-notification" class="toast-glass" style="display: none;">
     <div class="toast-content">
-        <i class="fa-solid fa-bell text-orange"></i>
+        <div class="toast-icon"><i class="fa-solid fa-fire-flame-curved text-orange"></i></div>
         <div>
-            <h4>Reminder!</h4>
+            <h4 id="toast-title">Streak Alert!</h4>
             <p id="toast-message">Don't break your streak! Complete a habit today.</p>
         </div>
     </div>
-    <button id="close-toast" class="close-btn"><i class="fa-solid fa-times"></i></button>
+    <button id="close-toast" class="close-toast-btn"><i class="fa-solid fa-xmark"></i></button>
+</div>
+
+<!-- Floating AI Chatbot -->
+<div class="chatbot-container">
+    <button class="chatbot-toggle btn-glow-round" id="chatbot-toggle" title="AI Assistant">
+        <i class="fa-solid fa-robot"></i>
+    </button>
+    <div class="chatbot-window glass-panel" id="chatbot-window" style="display: none;">
+        <div class="chatbot-header">
+            <div class="chatbot-title">
+                <i class="fa-solid fa-sparkles text-gold"></i>
+                <span>AI Habit Assistant</span>
+            </div>
+            <button class="close-btn" id="close-chatbot"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="chatbot-messages" id="chatbot-messages">
+            <div class="message ai-message">
+                Hello! How can I help you build better habits or stay focused today?
+            </div>
+        </div>
+        <div class="chatbot-input-area">
+            <input type="text" id="chatbot-input" class="input-field-modern" placeholder="Ask anything about habits or goals...">
+            <button class="btn-send" id="chatbot-send"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+</div>
+
+<!-- AI Habit Generator Modal -->
+<div class="modal-overlay" id="ai-habit-gen-modal">
+    <div class="modal-card glass-panel modal-card-ai">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-wand-magic-sparkles text-gradient"></i> AI Habit Generator</h3>
+            <button class="close-btn" id="close-ai-gen-modal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>What is your goal or target focus area?</label>
+                <input type="text" id="ai-goal-input" placeholder="e.g. Learn AI in 30 days free in evening, Lose 5kg, Morning Routine..." class="input-field-modern">
+            </div>
+
+            <div class="preset-chips-wrapper">
+                <label class="preset-chips-label">Quick Goal Presets:</label>
+                <div class="preset-chips-container">
+                    <button class="preset-chip" data-goal="Learn AI in 30 days free in evening">🤖 Learn AI (30 Days Evening)</button>
+                    <button class="preset-chip" data-goal="Morning Power Routine">🌅 Morning Power</button>
+                    <button class="preset-chip" data-goal="Master Web Development & Coding">🧠 Web Dev & Coding</button>
+                    <button class="preset-chip" data-goal="Peak Fitness & Workout">🏋️ Fitness & Health</button>
+                    <button class="preset-chip" data-goal="Daily Book Reading & Learning">📚 Reading & Study</button>
+                    <button class="preset-chip" data-goal="Mindfulness & Stress Relief">🧘 Mindfulness & Calm</button>
+                </div>
+            </div>
+
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.75rem 0 1rem 0;">
+                ✨ Our AI will design 3 custom daily habits tailored to your goal and automatically add them to your Action Plan!
+            </p>
+
+            <button class="btn-glow w-100" id="trigger-ai-gen-btn">
+                <i class="fa-solid fa-bolt"></i> Generate Habits with AI
+            </button>
+
+            <!-- Generated Habits Preview Box -->
+            <div id="ai-gen-preview-box" class="ai-gen-preview-box" style="display: none;">
+                <h4><i class="fa-solid fa-circle-check text-emerald"></i> Generated Habits:</h4>
+                <ul id="ai-gen-habits-list" class="ai-gen-habits-list"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Life Coach Advice Modal -->
+<div class="modal-overlay" id="ai-coach-modal">
+    <div class="modal-card glass-panel modal-card-ai">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-user-tie text-gold"></i> AI Personal Life Coach</h3>
+            <button class="close-btn" id="close-ai-coach-modal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Ask your AI Coach anything about habits or mindset:</label>
+                <input type="text" id="ai-coach-question-input" placeholder="e.g. How to overcome procrastination?" class="input-field-modern">
+            </div>
+
+            <div class="preset-chips-wrapper">
+                <label class="preset-chips-label">Popular Coach Topics:</label>
+                <div class="preset-chips-container">
+                    <button class="preset-coach-chip" data-question="How do I overcome procrastination and start immediately?">🚀 Stop Procrastination</button>
+                    <button class="preset-coach-chip" data-question="How can I stay consistent when motivation drops?">⚡ Daily Consistency</button>
+                    <button class="preset-coach-chip" data-question="How to bounce back after breaking a streak?">🔥 Rebuild Streak</button>
+                </div>
+            </div>
+
+            <button class="btn-glow w-100" id="trigger-ai-coach-btn" style="margin: 0.75rem 0 1rem 0;">
+                <i class="fa-solid fa-brain"></i> Get Instant Coaching Advice
+            </button>
+
+            <div id="ai-coach-result-box" style="display: none; padding: 16px; border-radius: 14px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-glass-hover); font-size: 0.88rem; line-height: 1.6; white-space: pre-wrap;">
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}?v=8.0"></script>
 {% endblock %}

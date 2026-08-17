@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}{{ habit.name | title }} Tracker | Consistency Tracker{% endblock %}
+{% block content %}
+<div class="ht-page">
+
+  <!-- TOPBAR -->
+  <div class="ht-topbar">
+    <a href="{{ url_for('dashboard') }}" class="ht-back"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+    <div class="ht-topbar-center">
+      <span class="ht-type-badge" style="background:{{ curriculum.color }}22; color:{{ curriculum.color }}; border-color:{{ curriculum.color }}44;">
+        {{ curriculum.icon }} {{ curriculum.category }}
+      </span>
+      <h1 class="ht-title">{{ habit.name | title }}</h1>
+    </div>
+    <div class="ht-meta-pills" style="display:flex; gap:10px; align-items:center;">
+      <button class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+        <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+        <span id="theme-text-hero">Dark Golden Mode</span>
+      </button>
+
+      <div class="ht-pill ht-streak"><i class="fa-solid fa-fire"></i> {{ streak }} day streak</div>
+      <div class="ht-pill ht-sessions"><i class="fa-solid fa-bolt"></i> {{ tracker_logs | length }} sessions</div>
+    </div>
+  </div>
+
+  <!-- HERO: TODAY'S FOCUS -->
+  <div class="ht-hero" style="--hc: {{ curriculum.color }};">
+    <div class="ht-hero-left">
+      <div class="ht-day-label">Day {{ (days_since_start % 7) + 1 }} of 7 &bull; Focus Mode
+        {% if today_log %}<span class="ht-done-badge"><i class="fa-solid fa-check"></i> Logged Today</span>{% endif %}
+      </div>
+      <div class="ht-hero-topic-emoji">{{ today_plan.emoji }}</div>
+      <h2 class="ht-hero-topic">{{ today_plan.title }}</h2>
+      <div class="ht-subtopics-row">
+        {% for st in today_plan.subtopics %}<span class="ht-subtopic-pill">{{ st }}</span>{% endfor %}
+      </div>
+    </div>
+    <div class="ht-hero-right">
+      <div class="ht-progress-ring" style="--ring-color: {{ curriculum.color }};">
+        <span id="ht-ring-count">0</span><span>/{{ today_plan.subtopics | length }}</span>
+        <small>Done</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- SESSION LOGGER -->
+  <div class="ht-section">
+    <h3 class="ht-section-label"><i class="fa-solid fa-pen-to-square"></i> Log Today's Session</h3>
+
+    <!-- Subtopic Checklist -->
+    <div class="ht-checklist" id="ht-checklist">
+      {% for st in today_plan.subtopics %}
+      <label class="ht-check-card {% if today_log and st in today_log.exercises_done %}done{% endif %}">
+        <input type="checkbox" class="ht-checkbox" value="{{ st }}" {% if today_log and st in today_log.exercises_done %}checked{% endif %} onchange="updateRing()">
+        <div class="ht-check-inner" style="--hc: {{ curriculum.color }};">
+          <i class="fa-solid fa-circle-check ht-chk-icon"></i>
+          <span>{{ st }}</span>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+
+    <!-- Custom topic input -->
+    <div class="ht-custom-topic-row">
+      <input type="text" id="ht-custom-topic" class="ht-input" placeholder="{{ curriculum.session_prompts[0] }}" value="{{ today_log.topic if today_log and today_log.topic else '' }}">
+    </div>
+
+    <!-- Mood -->
+    <div class="ht-mood-row">
+      <span class="ht-mood-label">Today's Focus Mood:</span>
+      <div class="ht-mood-btns" id="ht-mood-btns">
+        {% for mood, emoji in [('great','🔥'),('good','😊'),('okay','😐'),('hard','😤'),('off','😴')] %}
+        <button class="ht-mood-btn {% if today_log and today_log.mood == mood %}active{% endif %}" data-mood="{{ mood }}" onclick="selectMood(this)">{{ emoji }} {{ mood | title }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <textarea id="ht-notes" class="ht-notes" placeholder="Any notes, insights or discoveries?">{{ today_log.notes if today_log else '' }}</textarea>
+
+    <button class="ht-log-btn" id="ht-log-btn" onclick="logSession()">
+      <i class="fa-solid fa-circle-plus"></i>
+      {% if today_log %}Update Session{% else %}Log Session{% endif %}
+    </button>
+  </div>
+
+  <!-- 7-DAY CURRICULUM -->
+  <div class="ht-section">
+    <h3 class="ht-section-label"><i class="fa-solid fa-map"></i> 7-Day Learning Flow</h3>
+    <div class="ht-curriculum-grid">
+      {% for plan in curriculum.topics %}
+      {% set is_today = loop.index0 == (days_since_start % 7) %}
+      {% set is_done = tracker_logs | selectattr('day_number', 'equalto', plan.day) | list | length > 0 %}
+      <div class="ht-curriculum-card {% if is_today %}active-day{% elif is_done %}done-day{% endif %}" style="--hc: {{ curriculum.color }};">
+        <div class="ht-curr-top">
+          <span class="ht-curr-day">Day {{ plan.day }}</span>
+          {% if is_done %}<span class="ht-curr-done"><i class="fa-solid fa-check"></i></span>
+          {% elif is_today %}<span class="ht-curr-today">Today</span>{% endif %}
+        </div>
+        <div class="ht-curr-emoji">{{ plan.emoji }}</div>
+        <div class="ht-curr-title">{{ plan.title }}</div>
+        <div class="ht-curr-subs">
+          {% for st in plan.subtopics %}<span class="ht-curr-sub">{{ st }}</span>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- SESSION HISTORY -->
+  <div class="ht-section">
+    <h3 class="ht-section-label"><i class="fa-solid fa-clock-rotate-left"></i> Session History</h3>
+    {% if tracker_logs %}
+    <div class="ht-history">
+      {% for log in tracker_logs %}
+      <div class="ht-history-card">
+        <div class="ht-hist-left">
+          <div class="ht-hist-date">{{ log.date }}</div>
+          <div class="ht-hist-label">
+            {% if log.topic %}{{ log.topic }}{% else %}{{ log.day_label }}{% endif %}
+            {% if log.mood %}<span class="ht-hist-mood">{% if log.mood == 'great' %}🔥{% elif log.mood == 'good' %}😊{% elif log.mood == 'okay' %}😐{% elif log.mood == 'hard' %}😤{% else %}😴{% endif %}</span>{% endif %}
+          </div>
+          {% if log.notes %}<div class="ht-hist-notes">"{{ log.notes }}"</div>{% endif %}
+          <div class="ht-hist-tags">
+            {% for st in log.exercises_done[:3] %}<span class="ht-hist-tag">{{ st }}</span>{% endfor %}
+            {% if log.exercises_done | length > 3 %}<span class="ht-hist-more">+{{ log.exercises_done | length - 3 }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="ht-hist-right">
+          <div class="ht-hist-count" style="border-color: {{ curriculum.color }}55; color: {{ curriculum.color }};">
+            <i class="fa-solid fa-bolt"></i>
+            <span>{{ log.exercises_done | length }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="ht-empty"><i class="fa-solid fa-seedling"></i><p>No sessions yet — log your first one above!</p></div>
+    {% endif %}
+  </div>
+
+</div>
+
+<div id="ht-toast" style="display:none;position:fixed;bottom:2rem;right:2rem;background:linear-gradient(135deg,{{ curriculum.color }},{{ curriculum.color }}cc);color:#fff;padding:14px 22px;border-radius:16px;font-weight:700;z-index:9999;align-items:center;gap:10px;box-shadow:0 8px 30px {{ curriculum.color }}55;">
+  <i class="fa-solid fa-check-circle"></i><span id="ht-toast-msg">Session logged!</span>
+</div>
+
+<script>
+const HABIT_ID = "{{ habit.id }}";
+const TODAY_DAY = {{ (days_since_start % 7) + 1 }};
+const TODAY_TITLE = "{{ today_plan.title }}";
+let selectedMood = "{{ today_log.mood if today_log and today_log.mood else '' }}";
+
+function updateRing() {
+  const cbs = document.querySelectorAll('#ht-checklist .ht-checkbox');
+  const n = Array.from(cbs).filter(c => c.checked).length;
+  document.getElementById('ht-ring-count').textContent = n;
+  cbs.forEach(cb => {
+    cb.closest('.ht-check-card').classList.toggle('done', cb.checked);
+  });
+}
+
+function selectMood(btn) {
+  document.querySelectorAll('.ht-mood-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedMood = btn.dataset.mood;
+}
+
+async function logSession() {
+  const cbs = document.querySelectorAll('#ht-checklist .ht-checkbox');
+  const subtopicsDone = Array.from(cbs).filter(c => c.checked).map(c => c.value);
+  const topic = document.getElementById('ht-custom-topic').value.trim();
+  const notes = document.getElementById('ht-notes').value.trim();
+  const btn = document.getElementById('ht-log-btn');
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+  try {
+    const res = await fetch('/api/tracker/' + HABIT_ID + '/log', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({day_number: TODAY_DAY, day_label: TODAY_TITLE, topic, subtopics_done: subtopicsDone, notes, mood: selectedMood})
+    });
+    if (res.ok) {
+      const msg = topic ? 'Session logged: ' + topic : subtopicsDone.length + ' topics logged!';
+      showToast(msg);
+      btn.innerHTML = '<i class="fa-solid fa-check"></i> Updated!';
+      setTimeout(() => { btn.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Update Session'; btn.disabled = false; }, 2500);
+    }
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Log Session';
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('ht-toast');
+  document.getElementById('ht-toast-msg').textContent = msg;
+  t.style.display = 'flex';
+  setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+document.addEventListener('DOMContentLoaded', updateRing);
+</script>
+
+<style>
+.ht-page{max-width:980px;margin:0 auto;padding:2rem 1.5rem 4rem;display:flex;flex-direction:column;gap:2.2rem;}
+.ht-topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;}
+.ht-back{display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);font-weight:600;font-size:0.9rem;transition:color 0.2s;}
+.ht-back:hover{color:var(--primary);}
+.ht-topbar-center{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;}
+.ht-type-badge{padding:4px 14px;border-radius:20px;border:1px solid;font-size:0.8rem;font-weight:700;}
+.ht-title{font-size:1.4rem;font-weight:900;color:var(--text-main);margin:0;}
+.ht-meta-pills{display:flex;gap:8px;}
+.ht-pill{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:0.8rem;font-weight:700;}
+.ht-streak{background:rgba(251,146,60,0.12);border:1px solid rgba(251,146,60,0.3);color:var(--orange);}
+.ht-sessions{background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.3);color:var(--purple);}
+.ht-hero{border-radius:24px;border:2px solid var(--hc,#10b981);padding:2.5rem 2rem;display:flex;justify-content:space-between;align-items:center;gap:2rem;background:linear-gradient(135deg,var(--bg-card),rgba(0,0,0,0.06));position:relative;overflow:hidden;animation:htFadeUp 0.5s ease-out;}
+.ht-hero::before{content:"";position:absolute;top:-60px;right:-60px;width:220px;height:220px;background:radial-gradient(circle,var(--hc,#10b981) 0%,transparent 70%);opacity:0.1;pointer-events:none;}
+.ht-day-label{font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);margin-bottom:0.6rem;display:flex;align-items:center;gap:10px;}
+.ht-done-badge{background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3);padding:2px 10px;border-radius:12px;font-size:0.7rem;}
+.ht-hero-topic-emoji{font-size:3rem;margin-bottom:0.3rem;}
+.ht-hero-topic{font-size:2.2rem;font-weight:900;letter-spacing:-1px;margin:0 0 1rem;color:var(--text-main);}
+.ht-subtopics-row{display:flex;flex-wrap:wrap;gap:8px;}
+.ht-subtopic-pill{background:rgba(255,255,255,0.06);border:1px solid var(--border-glass);padding:4px 12px;border-radius:20px;font-size:0.78rem;font-weight:600;color:var(--text-main);}
+.ht-progress-ring{width:100px;height:100px;border-radius:50%;border:4px solid var(--ring-color,#10b981);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;color:var(--ring-color,#10b981);background:rgba(0,0,0,0.05);flex-shrink:0;}
+.ht-progress-ring small{font-size:0.65rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+.ht-section{background:var(--bg-card);border:1px solid var(--border-glass);border-radius:20px;padding:2rem;animation:htFadeUp 0.4s ease-out;}
+.ht-section-label{font-size:0.9rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin:0 0 1.5rem;display:flex;align-items:center;gap:10px;}
+.ht-checklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:1.2rem;}
+.ht-check-card{display:flex;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);cursor:pointer;transition:all 0.2s cubic-bezier(0.16,1,0.3,1);user-select:none;}
+.ht-check-card input{display:none;}
+.ht-check-card:hover{border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.05);transform:translateY(-1px);}
+.ht-check-card.done{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.35);}
+.ht-check-inner{display:flex;align-items:center;gap:10px;width:100%;pointer-events:none;}
+.ht-chk-icon{color:var(--text-muted);font-size:1rem;transition:color 0.2s;}
+.ht-check-card.done .ht-chk-icon{color:var(--green);}
+.ht-check-card.done span{text-decoration:line-through;color:var(--text-muted);}
+.ht-custom-topic-row{margin-bottom:1rem;}
+.ht-input{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border-glass);border-radius:12px;padding:12px 16px;color:var(--text-main);font-size:0.95rem;outline:none;font-family:inherit;transition:border-color 0.2s;box-sizing:border-box;}
+.ht-input:focus{border-color:rgba(124,58,237,0.45);}
+.ht-mood-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:1rem;}
+.ht-mood-label{font-size:0.8rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+.ht-mood-btns{display:flex;flex-wrap:wrap;gap:8px;}
+.ht-mood-btn{padding:6px 14px;border-radius:20px;background:rgba(255,255,255,0.04);border:1px solid var(--border-glass);color:var(--text-muted);font-size:0.8rem;font-weight:600;cursor:pointer;transition:all 0.2s;}
+.ht-mood-btn:hover,.ht-mood-btn.active{background:rgba(124,58,237,0.15);border-color:rgba(124,58,237,0.4);color:var(--purple);}
+.ht-notes{width:100%;min-height:80px;background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);border-radius:12px;padding:12px 16px;color:var(--text-main);font-size:0.9rem;resize:vertical;outline:none;font-family:inherit;transition:border-color 0.2s;box-sizing:border-box;margin-bottom:1.2rem;}
+.ht-notes:focus{border-color:rgba(124,58,237,0.4);}
+.ht-log-btn{width:100%;padding:15px;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;border:none;border-radius:14px;font-size:1rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all 0.25s cubic-bezier(0.16,1,0.3,1);box-shadow:0 8px 24px rgba(124,58,237,0.3);}
+.ht-log-btn:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(124,58,237,0.4);}
+.ht-log-btn:disabled{opacity:0.6;cursor:not-allowed;transform:none;}
+.ht-curriculum-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;}
+@media(max-width:720px){.ht-curriculum-grid{grid-template-columns:repeat(4,1fr);}}
+.ht-curriculum-card{background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;transition:all 0.2s;}
+.ht-curriculum-card:hover{border-color:var(--hc);background:rgba(255,255,255,0.05);}
+.ht-curriculum-card.active-day{border-color:var(--hc)!important;background:rgba(255,255,255,0.07)!important;box-shadow:0 0 18px rgba(0,0,0,0.1);}
+.ht-curriculum-card.done-day{background:rgba(16,185,129,0.05);border-color:rgba(16,185,129,0.3);}
+.ht-curr-top{display:flex;justify-content:space-between;width:100%;}
+.ht-curr-day{font-size:0.6rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
+.ht-curr-done{background:rgba(16,185,129,0.2);color:var(--green);padding:1px 6px;border-radius:8px;font-size:0.6rem;}
+.ht-curr-today{background:rgba(124,58,237,0.2);color:var(--purple);padding:1px 6px;border-radius:8px;font-size:0.6rem;font-weight:700;}
+.ht-curr-emoji{font-size:1.6rem;}
+.ht-curr-title{font-size:0.7rem;font-weight:700;color:var(--text-main);line-height:1.2;}
+.ht-curr-subs{display:none;}
+.ht-curriculum-card:hover .ht-curr-subs{display:flex;flex-direction:column;gap:2px;margin-top:4px;}
+.ht-curr-sub{font-size:0.6rem;color:var(--text-muted);}
+.ht-history{display:flex;flex-direction:column;gap:10px;}
+.ht-history-card{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);border-radius:14px;padding:14px 18px;gap:1rem;transition:all 0.2s;}
+.ht-history-card:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15);}
+.ht-hist-date{font-size:0.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;}
+.ht-hist-label{font-size:0.95rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:8px;}
+.ht-hist-mood{font-size:1rem;}
+.ht-hist-notes{font-size:0.8rem;color:var(--text-muted);font-style:italic;margin-top:3px;}
+.ht-hist-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+.ht-hist-tag{background:rgba(124,58,237,0.1);color:var(--purple);border:1px solid rgba(124,58,237,0.2);padding:2px 8px;border-radius:8px;font-size:0.7rem;font-weight:700;}
+.ht-hist-more{background:rgba(255,255,255,0.05);color:var(--text-muted);border:1px solid var(--border-glass);padding:2px 8px;border-radius:8px;font-size:0.7rem;}
+.ht-hist-count{width:52px;height:52px;border-radius:50%;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:0.8rem;font-weight:800;flex-shrink:0;gap:1px;}
+.ht-hist-count i{font-size:0.85rem;}
+.ht-empty{text-align:center;padding:3rem;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:1rem;font-size:0.95rem;}
+.ht-empty i{font-size:2.5rem;}
+@keyframes htFadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+@media(max-width:600px){.ht-hero{flex-direction:column;text-align:center;}.ht-hero-topic{font-size:1.6rem;}.ht-topbar{gap:0.5rem;}}
+</style>
+{% endblock %}
