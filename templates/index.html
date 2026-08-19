@@ -64,14 +64,24 @@
     font-size: 0.45rem;
 }
 
-/* Dark Theme overrides for Landing Page */
+/* Theme overrides for Landing Page */
 body.dark-theme .landing-page {
     --text-main: #fef8ee;
     --text-muted: #a89f91;
     --bg-color: #0c0b08;
     --section-bg: #14110d;
     --footer-bg: #070604;
-    background: var(--bg-color);
+    background: #0c0b08 !important;
+    color: #fef8ee !important;
+}
+body.light-theme .landing-page {
+    --text-main: #1c1917;
+    --text-muted: #57534e;
+    --bg-color: #ffffff;
+    --section-bg: #ffffff;
+    --footer-bg: #0c0b08;
+    background: #ffffff !important;
+    color: #1c1917 !important;
 }
 body.dark-theme .landing-nav {
     background: rgba(12, 11, 8, 0.96);

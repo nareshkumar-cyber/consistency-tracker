@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}Invoice {{ invoice.invoice_number }} | Consistency Tracker{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout invoice-page-layout">
+    <!-- Glass Sidebar -->
+    {% include 'sidebar.html' %}
+
+    <!-- Main Content Area -->
+    <main class="dashboard-main invoice-main-content">
+        
+        <!-- Top Toolbar / Actions Bar -->
+        <header class="invoice-toolbar glass-panel animate-fade-down no-print">
+            <div class="toolbar-left">
+                <a href="{{ url_for('dashboard') }}" class="btn-icon-pill" title="Back to Dashboard">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <h1 class="toolbar-title">Billing <span class="text-gradient">Invoice</span></h1>
+            </div>
+            
+            <div class="toolbar-actions">
+                <button type="button" class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+                    <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
+                    <span id="theme-text-hero">Dark Golden Mode</span>
+                </button>
+
+                <button type="button" class="btn-corporate-outline btn-touch-friendly" onclick="window.print()">
+                    <i class="fa-solid fa-print"></i> <span>Print</span>
+                </button>
+                <button type="button" class="btn-glow btn-touch-friendly" onclick="downloadInvoicePDF()">
+                    <i class="fa-solid fa-download"></i> <span>Download PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Invoice Container -->
+        <div class="invoice-container-wrapper animate-up">
+            <div class="invoice-card glass-panel" id="printable-invoice">
+                
+                <!-- Invoice Header -->
+                <div class="invoice-header">
+                    <div class="brand-section">
+                        <div class="invoice-logo">
+                            <div class="brand-icon-box">
+                                <i class="fa-solid fa-bolt-lightning text-gradient"></i>
+                            </div>
+                            <div class="brand-text">
+                                <h2 class="company-name">{{ invoice.company.name }}</h2>
+                                <span class="company-subtitle">{{ invoice.company.subtitle }}</span>
+                            </div>
+                        </div>
+                        <div class="company-details">
+                            <p><i class="fa-solid fa-location-dot text-gold"></i> {{ invoice.company.address }}</p>
+                            <p><i class="fa-solid fa-envelope text-gold"></i> {{ invoice.company.email }} &nbsp;|&nbsp; <i class="fa-solid fa-phone text-gold"></i> {{ invoice.company.phone }}</p>
+                            <p class="tax-id">TAX ID: <span>{{ invoice.company.tax_id }}</span></p>
+                        </div>
+                    </div>
+
+                    <div class="invoice-meta-card">
+                        <div class="status-badge-row">
+                            <span class="status-badge status-{{ invoice.status|lower }}">
+                                <i class="fa-solid fa-circle-check"></i> {{ invoice.status }}
+                            </span>
+                        </div>
+                        <div class="meta-details">
+                            <div class="meta-item">
+                                <span class="meta-label">INVOICE NO:</span>
+                                <span class="meta-value inv-num">{{ invoice.invoice_number }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">ISSUE DATE:</span>
+                                <span class="meta-value">{{ invoice.date }}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">DUE DATE:</span>
+                                <span class="meta-value">{{ invoice.due_date }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="invoice-divider">
+
+                <!-- Billing Grid -->
+                <div class="billing-grid">
+                    <div class="billing-card customer-card">
+                        <div class="card-section-label"><i class="fa-solid fa-user text-gold"></i> BILLED TO</div>
+                        <h3 class="customer-name">{{ invoice.customer.name }}</h3>
+                        <p class="customer-email"><i class="fa-regular fa-envelope"></i> {{ invoice.customer.email }}</p>
+                        <p class="customer-address"><i class="fa-regular fa-map"></i> {{ invoice.customer.address }}</p>
+                        <p class="customer-phone"><i class="fa-regular fa-phone"></i> {{ invoice.customer.phone }}</p>
+                    </div>
+
+                    <div class="billing-card payment-card">
+                        <div class="card-section-label"><i class="fa-solid fa-credit-card text-gold"></i> PAYMENT INFORMATION</div>
+                        <div class="pay-info-row">
+                            <span class="pay-label">Payment Method:</span>
+                            <span class="pay-val"><i class="fa-brands fa-cc-visa text-gold"></i> {{ invoice.payment_method }}</span>
+                        </div>
+                        <div class="pay-info-row">
+                            <span class="pay-label">Transaction ID:</span>
+                            <span class="pay-val txn-id">{{ invoice.transaction_id }}</span>
+                        </div>
+                        <div class="pay-info-row">
+                            <span class="pay-label">Billing Cycle:</span>
+                            <span class="pay-val">Annual Pro OS</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Scroll Hint for Mobile -->
+                <div class="table-scroll-hint no-print">
+                    <i class="fa-solid fa-arrow-right-long"></i> Swipe horizontally to view full table details
+                </div>
+
+                <!-- Itemized Invoice Table -->
+                <div class="invoice-table-wrapper">
+                    <table class="invoice-table">
+                        <thead>
+                            <tr>
+                                <th class="col-num">#</th>
+                                <th class="col-desc">Description</th>
+                                <th class="col-cat">Category</th>
+                                <th class="col-qty">Qty</th>
+                                <th class="col-rate">Unit Price</th>
+                                <th class="col-amount">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in invoice['items'] %}
+                            <tr>
+                                <td class="col-num">{{ loop.index }}</td>
+                                <td class="col-desc">
+                                    <div class="item-title">{{ item.description }}</div>
+                                </td>
+                                <td class="col-cat"><span class="category-pill">{{ item.category }}</span></td>
+                                <td class="col-qty">{{ item.qty }}</td>
+                                <td class="col-rate">${{ "%.2f"|format(item.unit_price) }}</td>
+                                <td class="col-amount">${{ "%.2f"|format(item.amount) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Totals & Notes Section -->
+                <div class="invoice-summary-section">
+                    <div class="invoice-notes-card">
+                        <h4><i class="fa-solid fa-shield-halved text-gold"></i> Terms & Conditions</h4>
+                        <p>Thank you for subscribing to Consistency Tracker Pro OS. All features and AI coaches have been unlocked for your account. Payment was processed securely.</p>
+                        <p class="support-text">Need help? Contact support at <a href="mailto:support@consistency.ai">support@consistency.ai</a></p>
+                    </div>
+
+                    <div class="invoice-totals-card">
+                        <div class="total-row">
+                            <span>Subtotal:</span>
+                            <span class="total-val">${{ "%.2f"|format(invoice.subtotal) }}</span>
+                        </div>
+                        <div class="total-row">
+                            <span>Discount (PRO PROMO):</span>
+                            <span class="total-val text-emerald">-${{ "%.2f"|format(invoice.discount) }}</span>
+                        </div>
+                        <div class="total-row">
+                            <span>Estimated Tax (8%):</span>
+                            <span class="total-val">${{ "%.2f"|format(invoice.tax) }}</span>
+                        </div>
+                        <hr class="totals-divider">
+                        <div class="total-row grand-total-row">
+                            <span>Total Paid:</span>
+                            <span class="grand-total-amount text-gold">${{ "%.2f"|format(invoice.total) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Guarantee -->
+                <div class="invoice-footer-bar">
+                    <p><i class="fa-solid fa-lock text-gold"></i> Encrypted 256-bit Transaction &bull; Consistency OS v8.0 &bull; Official Digital Receipt</p>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+    function downloadInvoicePDF() {
+        const element = document.getElementById('printable-invoice');
+        const opt = {
+            margin:       [0.4, 0.4, 0.4, 0.4],
+            filename:     'Consistency_Invoice_{{ invoice.invoice_number }}.pdf',
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save();
+    }
+</script>
+{% endblock %}

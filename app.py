@@ -1505,6 +1505,65 @@ def study_page():
         
     return render_template('study.html', user=user, roadmap=roadmap)
 
+@app.route('/invoice')
+def invoice_page():
+    user = get_current_user()
+    if not user:
+        return redirect(url_for('index'))
+    
+    invoice_data = {
+        "invoice_number": "INV-2026-8942",
+        "date": "August 19, 2026",
+        "due_date": "September 18, 2026",
+        "status": "PAID",
+        "payment_method": "Visa ending in 4242",
+        "transaction_id": "TXN-9842107743",
+        "company": {
+            "name": "Consistency Tracker Inc.",
+            "subtitle": "AI Life & Habit OS",
+            "address": "100 Innovation Way, Suite 400, San Francisco, CA 94105",
+            "email": "billing@consistency.ai",
+            "phone": "+1 (800) 555-0199",
+            "tax_id": "US-987654321"
+        },
+        "customer": {
+            "name": user.get('name', 'Valued Customer'),
+            "email": user.get('email', 'customer@example.com'),
+            "address": "418 Karambakkudi, Pudukkottai 622304, TN",
+            "phone": "+91 98765 43210"
+        },
+        "items": [
+            {
+                "description": "Consistency Tracker Pro OS - Annual Subscription",
+                "category": "Software / SaaS",
+                "qty": 1,
+                "unit_price": 149.00,
+                "amount": 149.00
+            },
+            {
+                "description": "AI Personal Life Coach & Habit Generator Add-on",
+                "category": "AI Services",
+                "qty": 1,
+                "unit_price": 49.00,
+                "amount": 49.00
+            },
+            {
+                "description": "Priority Cloud Heatmap Analytics & Backup",
+                "category": "Infrastructure",
+                "qty": 12,
+                "unit_price": 2.50,
+                "amount": 30.00
+            }
+        ],
+        "subtotal": 228.00,
+        "tax": 18.24,
+        "discount": 20.00,
+        "total": 226.24
+    }
+    
+    return render_template('invoice.html', user=user, invoice=invoice_data)
+
+
 @app.route('/api/roadmap/generate', methods=['POST'])
 def generate_roadmap():
     user = get_current_user()
