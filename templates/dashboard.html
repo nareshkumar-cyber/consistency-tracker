@@ -13,21 +13,21 @@
         <!-- Top Hero Bar -->
         <header class="top-hero-bar glass-panel animate-fade-down">
             <div class="hero-welcome">
-                <div class="welcome-badge"><i class="fa-solid fa-sparkles text-gradient"></i> AI OS ACTIVE</div>
+                <div class="welcome-badge pulse-glow"><i class="fa-solid fa-sparkles text-gradient float-slow"></i> AI OS ACTIVE</div>
                 <h1>Welcome back, <span class="text-gradient">{{ user.name.split(' ')[0] if user and user.name else 'User' }}</span> <span class="wave-emoji">👋</span></h1>
                 <p class="date-subtitle" id="current-date">Loading date...</p>
             </div>
             
             <div class="hero-actions">
-                <button class="theme-toggle-btn theme-toggle-topbar-pill" id="theme-toggle-hero" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
+                <button class="theme-toggle-btn theme-toggle-topbar-pill scale-bounce-hover" id="theme-toggle-hero" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
                     <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
                     <span id="theme-text-hero">Dark Golden Mode</span>
                 </button>
 
-                <button class="btn-icon-pill open-ai-gen-trigger" title="Generate Habits with AI">
+                <button class="btn-icon-pill open-ai-gen-trigger scale-bounce-hover" title="Generate Habit with AI">
                     <i class="fa-solid fa-wand-magic-sparkles text-gradient"></i>
                 </button>
-                <button class="btn-glow" id="open-add-modal">
+                <button class="btn-glow scale-bounce-hover" id="open-add-modal">
                     <i class="fa-solid fa-plus"></i> <span>New Habit</span>
                 </button>
             </div>
@@ -368,16 +368,16 @@
             </div>
 
             <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.75rem 0 1rem 0;">
-                ✨ Our AI will design 3 custom daily habits tailored to your goal and automatically add them to your Action Plan!
+                ✨ Our AI will design a targeted, high-impact habit tailored to your goal and add it directly to your Action Plan!
             </p>
 
             <button class="btn-glow w-100" id="trigger-ai-gen-btn">
-                <i class="fa-solid fa-bolt"></i> Generate Habits with AI
+                <i class="fa-solid fa-bolt"></i> Generate Habit with AI
             </button>
 
             <!-- Generated Habits Preview Box -->
             <div id="ai-gen-preview-box" class="ai-gen-preview-box" style="display: none;">
-                <h4><i class="fa-solid fa-circle-check text-emerald"></i> Generated Habits:</h4>
+                <h4><i class="fa-solid fa-circle-check text-emerald"></i> Generated Habit:</h4>
                 <ul id="ai-gen-habits-list" class="ai-gen-habits-list"></ul>
             </div>
         </div>

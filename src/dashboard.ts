@@ -300,7 +300,7 @@ function initAiHabitGenerator(): void {
       if (!goal) return;
       triggerAiGenBtn.disabled = true;
       triggerAiGenBtn.innerHTML =
-        '<i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Generating 3 AI Habits...';
+        '<i class="fa-solid fa-wand-magic-sparkles fa-spin"></i> Generating AI Habit...';
 
       try {
         const res = await fetch("/api/ai/generate-habits", {
@@ -324,7 +324,8 @@ function initAiHabitGenerator(): void {
               .join("");
             aiGenPreviewBox.style.display = "block";
           }
-          showNotification(`✨ 3 custom habits for "${goal}" added to Action Plan!`);
+          const habitName = data.habits[0]?.name || goal;
+          showNotification(`✨ Habit "${habitName}" added to Action Plan!`);
           await loadHabits();
           await loadStats();
           setTimeout(() => {
@@ -336,10 +337,11 @@ function initAiHabitGenerator(): void {
         console.error(e);
       } finally {
         triggerAiGenBtn.disabled = false;
-        triggerAiGenBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Habits with AI';
+        triggerAiGenBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Habit with AI';
       }
     });
   }
+
 }
 
 // ────────────────────────────────────────────────

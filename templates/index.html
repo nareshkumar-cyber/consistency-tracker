@@ -84,12 +84,14 @@ body.light-theme .landing-page {
     color: #1c1917 !important;
 }
 body.dark-theme .landing-nav {
-    background: rgba(12, 11, 8, 0.96);
+    background: rgba(12, 11, 8, 0.88);
+    backdrop-filter: blur(16px);
     border-bottom: 1px solid rgba(245, 158, 11, 0.22);
 }
 body.dark-theme .trust-card,
 body.dark-theme .test-card {
     background: rgba(22, 18, 12, 0.85);
+    backdrop-filter: blur(12px);
     border-color: rgba(245, 158, 11, 0.22);
     color: var(--text-main);
 }
@@ -253,8 +255,28 @@ body.dark-theme .test-card .quote-icon {
 /* Footer */
 .corp-footer {
     background: var(--footer-bg);
-    color: #94A3B8;
-    padding: 5rem 5% 2rem;
+    color: var(--text-muted);
+    padding: 5rem 5% 2.5rem;
+    position: relative;
+    border-top: 1px solid rgba(245, 158, 11, 0.18);
+}
+.corp-footer::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.6) 50%, transparent);
+    pointer-events: none;
+}
+body.dark-theme .corp-footer {
+    background: linear-gradient(180deg, rgba(16, 13, 9, 0.90) 0%, rgba(8, 7, 5, 0.98) 100%) !important;
+    border-top: 1px solid rgba(245, 158, 11, 0.20);
+}
+body.light-theme .corp-footer {
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+    border-top: 1px solid rgba(217, 119, 6, 0.22);
 }
 .footer-grid {
     display: grid;
@@ -263,13 +285,111 @@ body.dark-theme .test-card .quote-icon {
     max-width: 1200px;
     margin: 0 auto 3rem;
 }
-.corp-footer h3, .corp-footer h4 { color: white; margin-bottom: 1.5rem; font-size: 1.2rem; }
-.corp-footer a { color: #94A3B8; transition: color 0.3s; text-decoration: none; }
-.corp-footer a:hover { color: var(--primary); }
-.footer-links ul { list-style: none; padding: 0; margin: 0; }
-.footer-links li { margin-bottom: 0.8rem; }
-.footer-socials a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); margin-right: 0.5rem; transition: background 0.3s; }
-.footer-socials a:hover { background: var(--primary); color: white; }
+.corp-footer h3,
+.corp-footer h4,
+.corp-footer .footer-brand .logo,
+.landing-page .corp-footer h4,
+.landing-page .corp-footer h3 {
+    color: #fef8ee !important;
+    margin-bottom: 1.5rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+body.light-theme .corp-footer h3,
+body.light-theme .corp-footer h4,
+body.light-theme .corp-footer .footer-brand .logo,
+body.light-theme .landing-page .corp-footer h4,
+body.light-theme .landing-page .corp-footer h3 {
+    color: #1e293b !important;
+}
+.corp-footer p {
+    color: #a89f91 !important;
+    line-height: 1.65;
+    font-size: 0.95rem;
+}
+body.light-theme .corp-footer p {
+    color: #475569 !important;
+}
+.corp-footer a {
+    color: #a89f91 !important;
+    transition: all 0.25s ease;
+    text-decoration: none;
+    font-size: 0.95rem;
+    display: inline-block;
+}
+body.light-theme .corp-footer a {
+    color: #475569 !important;
+}
+.corp-footer a:hover {
+    color: var(--primary) !important;
+    transform: translateX(4px);
+}
+.footer-links ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.footer-links li {
+    margin-bottom: 0.85rem;
+}
+.footer-contact-item {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+    color: #a89f91 !important;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+body.light-theme .footer-contact-item {
+    color: #475569 !important;
+}
+.footer-contact-item i {
+    color: var(--primary);
+    margin-top: 4px;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+.footer-socials {
+    display: flex;
+    gap: 0.6rem;
+}
+.footer-socials a {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(245, 158, 11, 0.08) !important;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    color: #fef8ee !important;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    transform: none !important;
+}
+body.light-theme .footer-socials a {
+    background: rgba(0, 0, 0, 0.04) !important;
+    border-color: rgba(217, 119, 6, 0.2);
+    color: #334155 !important;
+}
+.footer-socials a:hover {
+    background: var(--primary) !important;
+    color: #0c0b08 !important;
+    border-color: var(--primary);
+    transform: translateY(-3px) !important;
+    box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
+}
+.footer-bottom-bar {
+    border-top: 1px solid rgba(245, 158, 11, 0.15);
+    padding-top: 2rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: #a89f91;
+}
+body.light-theme .footer-bottom-bar {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    color: #64748b;
+}
 
 /* Mobile */
 @media (max-width: 992px) {
@@ -372,7 +492,7 @@ body.dark-theme .test-card .quote-icon {
                                     <div class="lanyard-chip"></div>
                                 </div>
                                 <div class="lanyard-avatar-wrap">
-                                    <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Naresh" alt="Naresh Kumar" class="lanyard-avatar">
+                                    <img src="{{ url_for('static', filename='img/avatar.svg') }}" alt="Naresh Kumar" class="lanyard-avatar">
                                     <span class="lanyard-status-dot" title="Active OS Status"></span>
                                 </div>
                                 <h3 class="lanyard-member-name">Naresh Kumar</h3>
@@ -394,16 +514,16 @@ body.dark-theme .test-card .quote-icon {
                             <div class="lanyard-card-back">
                                 <div class="lanyard-hologram"></div>
                                 <div class="lanyard-card-header">
-                                    <span class="lanyard-badge-brand"><i class="fa-solid fa-shield-halved text-cyan"></i> ACCESS LEVEL 5</span>
-                                    <span style="font-size: 0.7rem; color: var(--gold); font-weight: 800;">PASS #007</span>
+                                    <span class="lanyard-badge-brand"><i class="fa-solid fa-shield-halved" style="color: var(--primary);"></i> ACCESS LEVEL 5</span>
+                                    <span style="font-size: 0.75rem; color: #fbbf24; font-weight: 800; text-shadow: 0 0 8px rgba(245,158,11,0.5);">PASS #007</span>
                                 </div>
                                 <div style="margin: 1rem 0; text-align: center;">
-                                    <i class="fa-solid fa-qrcode" style="font-size: 4.5rem; color: #fff; filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.5));"></i>
+                                    <i class="fa-solid fa-qrcode" style="font-size: 4.5rem; color: #fef8ee; filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.45));"></i>
                                 </div>
-                                <div style="font-size: 0.72rem; color: var(--text-muted); text-align: center; line-height: 1.5; padding: 0 0.5rem;">
+                                <div style="font-size: 0.75rem; color: #a89f91; text-align: center; line-height: 1.5; padding: 0 0.5rem;">
                                     AUTHORIZED CREATOR ACCESS<br>
-                                    <strong style="color: var(--cyan);">CONSISTENCY TRACKER OS</strong><br>
-                                    <span style="font-size: 0.65rem; color: #94a3b8; margin-top: 4px; display: inline-block;">Click to flip card</span>
+                                    <strong style="color: #fbbf24; font-size: 0.82rem;">CONSISTENCY TRACKER OS</strong><br>
+                                    <span style="font-size: 0.68rem; color: #cbd5e1; margin-top: 4px; display: inline-block;">Click to flip card</span>
                                 </div>
                                 <div class="lanyard-barcode-row" style="margin-top: auto;">
                                     <div class="lanyard-barcode-lines"></div>
@@ -620,19 +740,19 @@ body.dark-theme .test-card .quote-icon {
             <div class="footer-links">
                 <h4>Contact Us</h4>
                 <ul>
-                    <li style="display: flex; gap: 0.8rem; margin-bottom: 1rem;">
-                        <i class="fa-solid fa-location-dot" style="color: var(--primary); margin-top: 4px;"></i>
+                    <li class="footer-contact-item" style="margin-bottom: 1rem;">
+                        <i class="fa-solid fa-location-dot"></i>
                         <span>418/karambakkudi<br>pudukkottai (622304)</span>
                     </li>
-                    <li style="display: flex; gap: 0.8rem; align-items: center;">
-                        <i class="fa-solid fa-envelope" style="color: var(--primary);"></i>
+                    <li class="footer-contact-item">
+                        <i class="fa-solid fa-envelope"></i>
                         <a href="mailto:nk6404250@gmail.com">nk6404250@gmail.com</a>
                     </li>
                 </ul>
             </div>
         </div>
         
-        <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 2rem; text-align: center; font-size: 0.9rem;">
+        <div class="footer-bottom-bar">
             &copy; 2026 NK Industry. All rights reserved.
         </div>
     </footer>

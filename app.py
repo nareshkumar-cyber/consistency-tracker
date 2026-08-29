@@ -678,12 +678,12 @@ def clean_goal_title(goal):
     """Clean and sanitize raw goal strings into concise master titles."""
     g = (goal or '').strip()
 def parse_time_preference(goal_text):
-    """Extracts schedule preference and realistic base start time from user goal prompt."""
+    """Extracts schedule preference and realistic base start and end time from user goal prompt."""
     goal_lower = (goal_text or '').lower()
     
     if any(k in goal_lower for k in ['night', 'before sleep', '9pm', '10pm', '11pm', 'late night', 'night tim', 'night time']):
         return "Night", "21:00", "21:45"
-    elif any(k in goal_lower for k in ['evening', 'after work', 'after office', 'after school', 'pm', '6pm', '7pm', '8pm', 'dusk', 'evening tim']):
+    elif any(k in goal_lower for k in ['evening', 'after work', 'after office', 'after school', 'pm', '6pm', '7pm', '8pm', 'dusk', 'evening tim', 'evening time']):
         return "Evening", "18:30", "19:15"
     elif any(k in goal_lower for k in ['afternoon', 'noon', 'lunch', '1pm', '2pm', '3pm', '4pm', '5pm']):
         return "Afternoon", "14:00", "14:45"
@@ -695,39 +695,35 @@ def parse_time_preference(goal_text):
 
 def get_habit_time_slots(schedule_time):
     """
-    Returns 3 non-overlapping, sequential time slots (each 30 to 45 mins long, strictly <= 1.5 hrs).
+    Returns non-overlapping time slots (each 30 to 45 mins long, strictly <= 1.5 hrs).
     """
     sched = (schedule_time or 'Evening').capitalize()
     
     if sched == "Night":
-        # 9:00 PM to 9:45 PM (45 mins), 9:45 PM to 10:30 PM (45 mins), 10:30 PM to 11:00 PM (30 mins)
         return [
             ("21:00", "21:45"),
             ("21:45", "22:30"),
             ("22:30", "23:00")
         ]
     elif sched == "Evening":
-        # 6:30 PM to 7:15 PM (45 mins), 7:15 PM to 8:00 PM (45 mins), 8:00 PM to 8:30 PM (30 mins)
         return [
             ("18:30", "19:15"),
             ("19:15", "20:00"),
             ("20:00", "20:30")
         ]
     elif sched == "Afternoon":
-        # 2:00 PM to 2:45 PM (45 mins), 2:45 PM to 3:30 PM (45 mins), 3:30 PM to 4:00 PM (30 mins)
         return [
             ("14:00", "14:45"),
             ("14:45", "15:30"),
             ("15:30", "16:00")
         ]
     elif sched == "Morning":
-        # 7:30 AM to 8:15 AM (45 mins), 8:15 AM to 9:00 AM (45 mins), 9:00 AM to 9:30 AM (30 mins)
         return [
             ("07:30", "08:15"),
             ("08:15", "09:00"),
             ("09:00", "09:30")
         ]
-    else:  # Anytime
+    else:
         return [
             ("09:00", "09:45"),
             ("10:00", "10:45"),
@@ -738,58 +734,51 @@ def get_habit_time_slots(schedule_time):
 def clean_goal_title(g):
     if not g:
         return "Daily Focus & Master Plan"
-    g_lower = g.lower()
     
-    if any(k in g_lower for k in ['upsc', 'ias', 'civil service']):
-        return "UPSC Exam Master Preparation"
-    elif any(k in g_lower for k in ['gate', 'neet', 'jee', 'cat', 'gre', 'sat']):
-        return f"{g.upper()[:10]} Master Study Plan"
-    
-    # Strip conversational timing and duration phrases
+    g_str = str(g).strip()
     import re
-    time_patterns = [
-        r'\s+iam\s+free.*', r'\s+i\s+am\s+free.*', r'\s+i\s+free.*', r'\s+free\s+in.*', r'\s+free\s+at.*',
-        r'\s+in\s+night.*', r'\s+at\s+night.*', r'\s+night\s*t[iI][mM].*',
-        r'\s+in\s+evening.*', r'\s+evening\s*t[iI][mM].*',
-        r'\s+in\s+morning.*', r'\s+morning\s*t[iI][mM].*',
-        r'\s+in\s+afternoon.*', r'\s+afternoon\s*t[iI][mM].*',
-        r'\s+to\s+make\s+s[hH][uU]d[uU]le.*', r'\s+to\s+make\s+schedule.*', r'\s+for\s+schedule.*',
-        r'\s+in\s+30\s+days?', r'\s+in\s+1\s+month', r'\s+in\s+60\s+days?'
-    ]
-    cleaned = g
-    for pat in time_patterns:
-        cleaned = re.sub(pat, '', cleaned, flags=re.IGNORECASE)
-        
-    cleaned_lower = cleaned.strip().lower()
     
-    # Strip common conversational prefixes
-    prefixes = [
-        'i want to prepare for the ', 'i want to prepare for ', 'i want to ', 'want to ',
-        'how to ', 'prepare for ', 'i need to ', 'help me ', 'build a ', 'start ', 'i am ',
-        'i am free to ', 'learn '
+    # Strip conversational timing, duration, and availability phrases
+    noise_patterns = [
+        r'\b(?:i\s*am|iam|i)\s+free.*$',
+        r'\bfree\s+(?:in|at|on|during).*$',
+        r'\b(?:in|at|during)\s+(?:the\s+)?(?:night|evening|morning|afternoon)(?:\s*t(?:i|ee)m(?:e)?)?.*$',
+        r'\b(?:night|evening|morning|afternoon)\s*t(?:i|ee)m(?:e)?.*$',
+        r'\bto\s+make\s+s[hH]?[uU]d[uU]le.*$',
+        r'\b(?:for|make)\s+schedule.*$',
+        r'\bin\s+\d+\s+(?:days?|months?|weeks?|year)',
+        r'\b\d+\s+(?:days?|months?|weeks?)\b',
     ]
-    for prefix in prefixes:
-        if cleaned_lower.startswith(prefix):
-            cleaned = cleaned[len(prefix):].strip()
-            cleaned_lower = cleaned.lower()
-            break
-
-    # Strip trailing isolated 'i' or 'am'
-    cleaned = re.sub(r'\s+i$', '', cleaned, flags=re.IGNORECASE).strip()
-
-    # Format AI / technical words properly
+    cleaned = g_str
+    for pat in noise_patterns:
+        cleaned = re.sub(pat, '', cleaned, flags=re.IGNORECASE).strip()
+        
+    # Strip common prefixes
+    prefix_patterns = [
+        r'^(?:i\s+want\s+to\s+prepare\s+for\s+(?:the\s+)?|i\s+want\s+to\s+|want\s+to\s+|how\s+to\s+|prepare\s+for\s+|i\s+need\s+to\s+|help\s+me\s+|build\s+a\s+|start\s+)',
+    ]
+    for pat in prefix_patterns:
+        cleaned = re.sub(pat, '', cleaned, flags=re.IGNORECASE).strip()
+        
+    cleaned = re.sub(r'^(?:i|am|me)\s+', '', cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r'\s+(?:i|am|me)$', '', cleaned, flags=re.IGNORECASE).strip()
+    
+    if not cleaned:
+        cleaned = g_str
+        
+    # Standardize common acronyms
     words = cleaned.split()
     formatted_words = []
     for w in words:
         w_lower = w.lower()
-        if w_lower in ['ai', 'ml', 'llm', 'llms', 'api', 'apis', 'html', 'css', 'js', 'sql', 'ui', 'ux']:
+        if w_lower in ['ai', 'ml', 'llm', 'llms', 'api', 'apis', 'html', 'css', 'js', 'sql', 'ui', 'ux', 'upsc', 'ias', 'gate', 'neet', 'jee']:
             formatted_words.append(w.upper())
         else:
             formatted_words.append(w.capitalize())
             
     title_str = ' '.join(formatted_words)
     if not title_str or len(title_str) < 2:
-        title_str = "Master Focus Goal"
+        title_str = "Daily Habit"
     return title_str[:40] if len(title_str) > 40 else title_str
 
 
@@ -952,42 +941,18 @@ def generate_habit_curriculum(habit_name):
 
 
 def generate_smart_fallback_habits(goal):
-    """Generates 3 clean, goal-specific habits with non-overlapping <=45 min schedules (strictly <= 1.5 hrs)."""
+    """Generates 1 clean, goal-specific habit with non-overlapping <=45 min schedule."""
     clean_title = clean_goal_title(goal)
-    schedule_time, _, _ = parse_time_preference(goal)
-    slots = get_habit_time_slots(schedule_time)
-    goal_lower = (goal or '').lower()
+    schedule_time, start_time, end_time = parse_time_preference(goal)
     
-    if any(k in goal_lower for k in ['ai', 'machine learning', 'deep learning', 'ml', 'llm', 'chatgpt', 'artificial intelligence', 'prompt', 'data science']):
-        return [
-            {"name": f"{clean_title} - Concepts & Theory", "schedule_time": schedule_time, "start_time": slots[0][0], "end_time": slots[0][1]},
-            {"name": f"{clean_title} - Code & Prompts", "schedule_time": schedule_time, "start_time": slots[1][0], "end_time": slots[1][1]},
-            {"name": f"{clean_title} - Daily Review & Log", "schedule_time": schedule_time, "start_time": slots[2][0], "end_time": slots[2][1]}
-        ]
-    elif any(k in goal_lower for k in ['python', 'coding', 'programming', 'code', 'web', 'dev']):
-        return [
-            {"name": f"{clean_title} - Code Practice", "schedule_time": schedule_time, "start_time": slots[0][0], "end_time": slots[0][1]},
-            {"name": f"{clean_title} - Project Building", "schedule_time": schedule_time, "start_time": slots[1][0], "end_time": slots[1][1]},
-            {"name": f"{clean_title} - Debug & Log", "schedule_time": schedule_time, "start_time": slots[2][0], "end_time": slots[2][1]}
-        ]
-    elif any(k in goal_lower for k in ['upsc', 'ias', 'civil service', 'exam', 'gate', 'neet', 'jee', 'test', 'prepare']):
-        return [
-            {"name": f"{clean_title} - GS & Concept Study", "schedule_time": schedule_time, "start_time": slots[0][0], "end_time": slots[0][1]},
-            {"name": f"{clean_title} - Answer Writing & MCQs", "schedule_time": schedule_time, "start_time": slots[1][0], "end_time": slots[1][1]},
-            {"name": f"{clean_title} - Current Affairs Review", "schedule_time": schedule_time, "start_time": slots[2][0], "end_time": slots[2][1]}
-        ]
-    elif any(k in goal_lower for k in ['fit', 'gym', 'workout', 'health', 'lose', 'weight']):
-        return [
-            {"name": f"{clean_title} - Daily Workout", "schedule_time": schedule_time, "start_time": slots[0][0], "end_time": slots[0][1]},
-            {"name": f"{clean_title} - Nutrition & Hydration", "schedule_time": schedule_time, "start_time": slots[1][0], "end_time": slots[1][1]},
-            {"name": f"{clean_title} - Stretch & Recovery", "schedule_time": schedule_time, "start_time": slots[2][0], "end_time": slots[2][1]}
-        ]
-    else:
-        return [
-            {"name": f"{clean_title} - Core Practice", "schedule_time": schedule_time, "start_time": slots[0][0], "end_time": slots[0][1]},
-            {"name": f"{clean_title} - Practical Application", "schedule_time": schedule_time, "start_time": slots[1][0], "end_time": slots[1][1]},
-            {"name": f"{clean_title} - Daily Progress Log", "schedule_time": schedule_time, "start_time": slots[2][0], "end_time": slots[2][1]}
-        ]
+    return [
+        {
+            "name": clean_title,
+            "schedule_time": schedule_time,
+            "start_time": start_time,
+            "end_time": end_time
+        }
+    ]
 
 MOCK_TRACKER_LOGS_FILE = 'mock_db.json'
 
@@ -1377,6 +1342,8 @@ def ai_generate_habits():
     if not goal:
         goal = 'Improve daily productivity and health'
     
+    schedule_pref, default_start, default_end = parse_time_preference(goal)
+    
     generated_habits = []
     if openai_client:
         try:
@@ -1384,35 +1351,40 @@ def ai_generate_habits():
                 model="gpt-4o-mini",
                 response_format={"type": "json_object"},
                 messages=[
-                    {"role": "system", "content": 'You are an expert habit formation coach. Given user goal instructions and time availability (e.g. "learn ai in 30 days i free in evening"), design 3 structured, actionable daily habits tailored to the goal and user schedule. Return JSON strictly in format: {"habits": [{"name": "Habit Name", "schedule_time": "Evening", "start_time": "18:30", "end_time": "19:30"}]}'},
+                    {"role": "system", "content": 'You are an expert habit formation coach. Given the user\'s goal instructions and time preference (e.g. "learn ai in 30 days i free in evening"), create exactly ONE single, clear, highly-actionable daily habit tailored to their goal. Return JSON strictly in format: {"habits": [{"name": "Habit Name", "schedule_time": "Evening", "start_time": "18:30", "end_time": "19:15"}]}'},
                     {"role": "user", "content": f"Goal and Schedule Constraints: {goal}"}
                 ]
             )
             result = json.loads(completion.choices[0].message.content)
-            generated_habits = result.get('habits', [])
+            raw_habits = result.get('habits', [])
+            if raw_habits and isinstance(raw_habits, list) and len(raw_habits) > 0:
+                generated_habits = [raw_habits[0]]
+            else:
+                generated_habits = generate_smart_fallback_habits(goal)
         except Exception as e:
             print(f"AI Habit Gen OpenAI Error (using smart fallback): {e}")
             generated_habits = generate_smart_fallback_habits(goal)
     else:
         generated_habits = generate_smart_fallback_habits(goal)
 
+    if not generated_habits:
+        generated_habits = generate_smart_fallback_habits(goal)
         
-    # Auto save to DB or mock with strictly <=45 min time slots
-    schedule_pref, _, _ = parse_time_preference(goal)
-    default_slots = get_habit_time_slots(schedule_pref)
-
     saved_habits = []
-    for idx, h in enumerate(generated_habits):
-        habit_name = h.get('name', 'New AI Habit')
+    for h in generated_habits[:1]:
+        habit_name = h.get('name', '').strip() or clean_goal_title(goal)
         schedule = h.get('schedule_time', schedule_pref)
         start_time = h.get('start_time')
         end_time = h.get('end_time')
         
-        # Fallback to predefined <=45 min slots if missing or invalid
+        # Ensure valid non-conflicting time format
         if not start_time or not end_time or start_time == end_time:
-            slot = default_slots[idx % len(default_slots)]
-            start_time, end_time = slot[0], slot[1]
-        
+            start_time, end_time = default_start, default_end
+            
+        # Guarantee no overflow or strange midnight time mismatch
+        if schedule.capitalize() == "Night" and (end_time.startswith("08:") or end_time.startswith("07:")):
+            start_time, end_time = "21:00", "21:45"
+            
         inserted = False
         if supabase:
             try:
@@ -1439,11 +1411,10 @@ def ai_generate_habits():
                 'end_time': end_time,
                 'created_at': datetime.now().isoformat()
             }
-            MOCK_HABITS.append(mock_item)
+            MOCK_HABITS.insert(0, mock_item)
             saved_habits.append(mock_item)
             
     save_mock_db()
-            
     return jsonify({"success": True, "habits": saved_habits, "goal": goal})
 
 @app.route('/api/ai/coach-advice', methods=['POST'])

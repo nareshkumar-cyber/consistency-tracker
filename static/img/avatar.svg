@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b18"/>
+      <stop offset="100%" stop-color="#0c0b08"/>
+    </linearGradient>
+    <linearGradient id="skinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbd38d"/>
+      <stop offset="100%" stop-color="#f6ad55"/>
+    </linearGradient>
+    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2d3748"/>
+      <stop offset="100%" stop-color="#1a202c"/>
+    </linearGradient>
+    <linearGradient id="shirtGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="jacketGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2b261f"/>
+      <stop offset="100%" stop-color="#171410"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Circle -->
+  <circle cx="64" cy="64" r="64" fill="url(#bgGrad)"/>
+  
+  <!-- Subtle Glow -->
+  <circle cx="64" cy="64" r="60" fill="none" stroke="rgba(245, 158, 11, 0.25)" stroke-width="2"/>
+
+  <!-- Body / Hoodie Jacket -->
+  <path d="M22 128 C22 96, 42 88, 64 88 C86 88, 106 96, 106 128 Z" fill="url(#jacketGrad)"/>
+  
+  <!-- T-Shirt Collar / Gold Accent -->
+  <path d="M48 95 Q64 114 80 95 L76 128 L52 128 Z" fill="url(#shirtGrad)"/>
+
+  <!-- Neck -->
+  <rect x="54" y="70" width="20" height="24" rx="6" fill="url(#skinGrad)"/>
+  <path d="M54 78 Q64 84 74 78 L74 86 Q64 92 54 86 Z" fill="rgba(0,0,0,0.08)"/>
+
+  <!-- Head Base -->
+  <ellipse cx="64" cy="54" rx="26" ry="30" fill="url(#skinGrad)"/>
+
+  <!-- Ears -->
+  <circle cx="38" cy="56" r="6" fill="url(#skinGrad)"/>
+  <circle cx="90" cy="56" r="6" fill="url(#skinGrad)"/>
+  <circle cx="38" cy="56" r="3" fill="#ed8936" opacity="0.4"/>
+  <circle cx="90" cy="56" r="3" fill="#ed8936" opacity="0.4"/>
+
+  <!-- Young Modern Hair Base (Back) -->
+  <path d="M37 54 C35 34, 46 20, 64 20 C82 20, 93 34, 91 54 C88 56, 88 42, 85 36 C80 26, 48 26, 43 36 C40 42, 40 56, 37 54 Z" fill="url(#hairGrad)"/>
+
+  <!-- Eyebrows (Youthful, expressive) -->
+  <path d="M45 44 Q53 41 57 44" stroke="#1a202c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M71 44 Q75 41 83 44" stroke="#1a202c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+
+  <!-- Happy Eyes -->
+  <ellipse cx="51" cy="51" rx="3.5" ry="4" fill="#1a202c"/>
+  <circle cx="52.5" cy="49.5" r="1.2" fill="#ffffff"/>
+  <ellipse cx="77" cy="51" rx="3.5" ry="4" fill="#1a202c"/>
+  <circle cx="78.5" cy="49.5" r="1.2" fill="#ffffff"/>
+
+  <!-- Cute Nose -->
+  <path d="M63 56 Q64 60 67 59" stroke="#dd6b20" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+
+  <!-- Cheerful Smile -->
+  <path d="M53 64 Q64 74 75 64" stroke="#1a202c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <!-- Teeth highlight inside mouth -->
+  <path d="M56 65 Q64 72 72 65 Q64 67 56 65" fill="#ffffff"/>
+
+  <!-- Rosy Cheeks -->
+  <circle cx="45" cy="59" r="4.5" fill="#f56565" opacity="0.3"/>
+  <circle cx="83" cy="59" r="4.5" fill="#f56565" opacity="0.3"/>
+
+  <!-- Stylish Textured Hair Tufts (Front Quiff) -->
+  <path d="M37 42 C40 28, 52 18, 66 18 C78 18, 92 24, 91 38 C84 32, 74 28, 63 30 C52 32, 45 36, 37 42 Z" fill="url(#hairGrad)"/>
+  <path d="M50 20 Q62 14 74 22 Q64 18 50 20 Z" fill="#4a5568"/>
+</svg>
