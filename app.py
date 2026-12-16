@@ -1,439 +1,651 @@
-import os
-import uuid
-from datetime import datetime, date, timedelta
-from flask import Flask, render_template, redirect, url_for, session, request, jsonify, send_from_directory
-from authlib.integrations.flask_client import OAuth
-from supabase import create_client, Client
-from dotenv import load_dotenv
 import json
+import os
+import re
+import time
+import uuid
+from collections import deque
+from datetime import date, datetime, timedelta, timezone
+from threading import Lock
+from urllib.parse import urlparse
+
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from authlib.integrations.flask_client import OAuth
+from supabase import create_client
+from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 from openai import OpenAI
-from werkzeug.security import generate_password_hash, check_password_hash
 
 load_dotenv()
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 openai_client = OpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
 
-def get_mock_user_id(email):
-    """Generate a deterministic UUID string based on user's email."""
-    return str(uuid.uuid5(uuid.NAMESPACE_DNS, email))
-
+# Vercel sets VERCEL=1. Used to enable Secure cookies, disable debug mode and
+# keep insecure OAuth transport off in production.
+IS_PRODUCTION = bool(os.environ.get("VERCEL")) or os.environ.get("FLASK_ENV") == "production"
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "super_secret_fallback_key")
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
-@app.route('/css/<path:filename>')
+# --- Secure session configuration ---
+# No hardcoded fallback secret: the key must come from the environment.
+secret_key = os.environ.get("FLASK_SECRET_KEY")
+if not secret_key:
+    raise RuntimeError(
+        "FLASK_SECRET_KEY is not set. Configure it in your environment "
+        "(or in .env for local development) before starting the app."
+    )
+
+app.secret_key = secret_key
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    SESSION_COOKIE_NAME="consistency_session",
+    SESSION_COOKIE_PATH="/",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+)
+if IS_PRODUCTION:
+    app.config["PREFERRED_URL_SCHEME"] = "https"
+
+# Vercel terminates TLS at its edge, so trust its proxy headers. Without this,
+# url_for('authorize', _external=True) would build an http:// redirect URI that
+# does not match the https:// callback registered with Google.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+
+@app.route("/css/<path:filename>")
 def serve_css(filename):
-    return send_from_directory(os.path.join(app.root_path, 'css'), filename)
+    return send_from_directory(os.path.join(app.root_path, "css"), filename)
 
-# Allow OAuth locally over HTTP
-os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
 
-# Supabase Initialization
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://lepcfmibisvqoizynwwv.supabase.co")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "sb_publishable_o9mi2ASRWxo5AcjxtJfnIw_cZmDqOmv")
+# Only allow OAuth over plain HTTP for explicit local development (never in production).
+if IS_PRODUCTION:
+    os.environ.pop("OAUTHLIB_INSECURE_TRANSPORT", None)
+elif os.environ.get("OAUTHLIB_INSECURE_TRANSPORT") == "1":
+    os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
-# We wrap in try-except in case environment variables are placeholders
-try:
-    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-except Exception as e:
-    supabase = None
-    print(f"Failed to initialize Supabase: {e}")
+# Supabase Initialization (server-side only; the key is never sent to the browser)
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip()
+# Prefer the server-side service-role/secret key for backend writes; fall back to the publishable key.
+SUPABASE_KEY = (
+    os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_KEY") or ""
+).strip()
+
+supabase = None
+if not SUPABASE_URL or not SUPABASE_KEY:
+    print(
+        "Supabase is not configured: SUPABASE_URL / SUPABASE_KEY environment variables are missing.",
+        flush=True,
+    )
+else:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception as e:
+        supabase = None
+        print(f"Failed to initialize Supabase: {e}", flush=True)
 
 # OAuth Initialization
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")
+
 oauth = OAuth(app)
 google = oauth.register(
-    name='google',
-    client_id=os.environ.get("GOOGLE_CLIENT_ID", "YOUR_CLIENT_ID"),
-    client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", "YOUR_CLIENT_SECRET"),
-    server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
-    client_kwargs={
-        'scope': 'openid email profile'
-    }
+    name="google",
+    client_id=GOOGLE_CLIENT_ID,
+    client_secret=GOOGLE_CLIENT_SECRET,
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile"},
 )
 
+# Sessions created before this version (including old guest sessions) are rejected.
+SESSION_VERSION = 2
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 def get_current_user():
-    return session.get('user')
+    user = session.get("user")
+    if not user or session.get("sv") != SESSION_VERSION:
+        return None
+    return user
+
+
+def start_session(user_record):
+    """Start a fresh authenticated session (also prevents session fixation)."""
+    session.clear()
+    session.permanent = True
+    session["sv"] = SESSION_VERSION
+    session["user"] = {
+        "id": user_record["id"],
+        "email": user_record["email"],
+        "name": user_record.get("name") or user_record["email"].split("@")[0],
+    }
+    return session["user"]
+
+
+def auth_error_redirect(message):
+    return redirect(url_for("auth_page", error=message))
+
+
+def db_unavailable_message():
+    return "Authentication service is temporarily unavailable. Please try again later."
+
+
+def clean_text(value, max_length=200):
+    if value is None:
+        return ""
+    return str(value).strip()[:max_length]
+
+
+def clean_optional_date(value):
+    """Return a YYYY-MM-DD string, or None for empty input. Raises ValueError."""
+    if value is None:
+        return None
+    value = str(value).strip()
+    if not value:
+        return None
+    return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
+
+
+def clean_optional_time(value):
+    """Return an HH:MM string, or None for empty input. Raises ValueError."""
+    if value is None:
+        return None
+    value = str(value).strip()
+    if not value:
+        return None
+    return datetime.strptime(value, "%H:%M").strftime("%H:%M")
+
+
+# --- Minimal in-memory brute-force protection (per IP + bucket) ---
+_THROTTLE_LOCK = Lock()
+_THROTTLE_HITS = {}
+
+
+def throttle_hit(bucket, limit, window_seconds):
+    """Record an attempt. Returns False when the caller is over the limit."""
+    now = time.time()
+    with _THROTTLE_LOCK:
+        hits = _THROTTLE_HITS.setdefault(bucket, deque())
+        while hits and now - hits[0] > window_seconds:
+            hits.popleft()
+        if len(hits) >= limit:
+            return False
+        hits.append(now)
+        return True
+
+
+def throttle_clear(bucket):
+    with _THROTTLE_LOCK:
+        _THROTTLE_HITS.pop(bucket, None)
+
+
+def client_ip():
+    # ProxyFix already maps X-Forwarded-For onto request.remote_addr, so this
+    # value is the client address set by the edge proxy, not client input.
+    return request.remote_addr or "unknown"
+
+
+def google_redirect_uri():
+    """Absolute OAuth callback URL registered in Google Cloud Console."""
+    configured = (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+    if configured:
+        if IS_PRODUCTION and not configured.startswith("https://"):
+            print(
+                "GOOGLE_REDIRECT_URI must use https in production; ignoring it.",
+                flush=True,
+            )
+        else:
+            return configured
+    uri = url_for("authorize", _external=True)
+    # Behind a proxy chain the scheme can still be http; the registered callback is https.
+    if IS_PRODUCTION and uri.startswith("http://"):
+        uri = "https://" + uri[len("http://"):]
+    return uri
+
+
+@app.before_request
+def verify_same_origin():
+    """Reject cross-site state-changing API calls (defence in depth for CSRF)."""
+    if request.method in ("GET", "HEAD", "OPTIONS") or not request.path.startswith("/api/"):
+        return None
+    origin = request.headers.get("Origin")
+    if origin:
+        if urlparse(origin).netloc.lower() != request.host.lower():
+            return jsonify({"error": "Cross-origin request blocked."}), 403
+        return None
+    referer = request.headers.get("Referer")
+    if referer and urlparse(referer).netloc.lower() != request.host.lower():
+        return jsonify({"error": "Cross-origin request blocked."}), 403
+    return None
+
 
 @app.before_request
 def enforce_localhost():
-    if request.host.startswith('127.0.0.1'):
-        return redirect(request.url.replace('127.0.0.1', 'localhost', 1))
+    if request.method == "GET" and request.host.split(":")[0] == "127.0.0.1":
+        return redirect(request.url.replace("127.0.0.1", "localhost", 1))
+    return None
 
-@app.route('/')
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if IS_PRODUCTION:
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    if request.path.startswith(("/dashboard", "/auth", "/logout")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.route("/")
 def index():
     if get_current_user():
-        return redirect(url_for('dashboard'))
-    return render_template('index.html')
+        return redirect(url_for("dashboard"))
+    return render_template("index.html")
 
-@app.route('/auth')
+
+@app.route("/auth")
 def auth_page():
     if get_current_user():
-        return redirect(url_for('dashboard'))
-    return render_template('auth.html')
+        return redirect(url_for("dashboard"))
+    return render_template("auth.html")
 
-@app.route('/api/auth/register', methods=['POST'])
+
+@app.route("/api/health")
+def health():
+    payload = {
+        "status": "ok",
+        "database": "not-configured",
+        "google_oauth": "configured"
+        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+        else "not-configured",
+    }
+    if supabase:
+        try:
+            supabase.table("users").select("id").limit(1).execute()
+            payload["database"] = "ok"
+        except Exception as e:
+            print(f"Health check database error: {e}", flush=True)
+            payload["database"] = "unreachable"
+            payload["status"] = "degraded"
+            return jsonify(payload), 503
+    return jsonify(payload)
+
+
+@app.route("/api/auth/register", methods=["POST"])
 def api_register():
     data = request.get_json(silent=True) or {}
-    name = data.get('name', '').strip()
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '').strip()
+    name = clean_text(data.get("name"), 80)
+    email = clean_text(data.get("email"), 254).lower()
+    password = data.get("password") or ""
 
     if not name or not email or not password:
         return jsonify({"error": "Name, email, and password are required."}), 400
 
-    if len(password) < 4:
-        return jsonify({"error": "Password must be at least 4 characters."}), 400
+    if not EMAIL_RE.match(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
 
-    global MOCK_USERS
+    if len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters."}), 400
+    if len(password) > 200:
+        return jsonify({"error": "Password must be 200 characters or fewer."}), 400
 
-    # Check if user exists in Supabase or Mock DB
-    if supabase:
-        try:
-            res = supabase.table('users').select('*').eq('email', email).execute()
-            if res.data:
-                return jsonify({"error": "An account with this email already exists."}), 400
-            
-            hashed_pw = generate_password_hash(password)
-            new_u = supabase.table('users').insert({
-                "email": email, 
-                "name": name,
-                "password_hash": hashed_pw
-            }).execute()
-            user_record = new_u.data[0]
-            session['user'] = {"id": user_record['id'], "email": email, "name": name}
-            return jsonify({"success": True, "user": session['user']})
-        except Exception as e:
-            print(f"Supabase Register Error: {e}")
+    if not supabase:
+        return jsonify({"error": db_unavailable_message()}), 503
 
-    # Fallback to Mock DB
-    existing = next((u for u in MOCK_USERS if u['email'] == email), None)
-    if existing:
-        return jsonify({"error": "An account with this email already exists."}), 400
+    throttle_bucket = f"register:{client_ip()}"
+    if not throttle_hit(throttle_bucket, limit=10, window_seconds=3600):
+        return jsonify({"error": "Too many sign-up attempts. Please try again later."}), 429
 
-    hashed_pw = generate_password_hash(password)
-    user_id = str(uuid.uuid4())
-    user_obj = {
-        "id": user_id,
-        "name": name,
-        "email": email,
-        "password_hash": hashed_pw,
-        "created_at": datetime.now().isoformat()
-    }
-    MOCK_USERS.append(user_obj)
-    save_mock_db()
+    try:
+        existing = (
+            supabase.table("users").select("id,password_hash").eq("email", email).execute()
+        )
+        if existing.data:
+            if not existing.data[0].get("password_hash"):
+                return jsonify(
+                    {
+                        "error": "This email is already registered with Google. "
+                        "Please continue with Google."
+                    }
+                ), 409
+            return jsonify(
+                {"error": "An account with this email already exists. Please sign in."}
+            ), 409
 
-    session['user'] = {"id": user_id, "name": name, "email": email}
-    return jsonify({"success": True, "user": session['user']})
+        created = (
+            supabase.table("users")
+            .insert(
+                {
+                    "email": email,
+                    "name": name,
+                    "password_hash": generate_password_hash(password),
+                }
+            )
+            .execute()
+        )
+        if not created.data:
+            return jsonify({"error": "Could not create your account. Please try again."}), 500
+    except Exception as e:
+        message = str(e).lower()
+        print(f"Supabase register error: {e}", flush=True)
+        if "duplicate" in message or "unique" in message:
+            return jsonify(
+                {"error": "An account with this email already exists. Please sign in."}
+            ), 409
+        return jsonify({"error": "Could not create your account. Please try again."}), 500
 
-@app.route('/api/auth/login', methods=['POST'])
+    user = start_session(created.data[0])
+    throttle_clear(throttle_bucket)
+    return jsonify({"success": True, "user": user}), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
 def api_login():
     data = request.get_json(silent=True) or {}
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '').strip()
+    email = clean_text(data.get("email"), 254).lower()
+    password = data.get("password") or ""
 
     if not email or not password:
         return jsonify({"error": "Please enter both email and password."}), 400
 
-    global MOCK_USERS
+    if not supabase:
+        return jsonify({"error": db_unavailable_message()}), 503
 
-    if supabase:
-        try:
-            res = supabase.table('users').select('*').eq('email', email).execute()
-            if res.data:
-                user_rec = res.data[0]
-                stored_hash = user_rec.get('password_hash')
-                if stored_hash and check_password_hash(stored_hash, password):
-                    session['user'] = {"id": user_rec['id'], "name": user_rec.get('name', 'User'), "email": email}
-                    return jsonify({"success": True, "user": session['user']})
-                elif not stored_hash: # OAuth user logging in with password or vice versa
-                    session['user'] = {"id": user_rec['id'], "name": user_rec.get('name', 'User'), "email": email}
-                    return jsonify({"success": True, "user": session['user']})
-        except Exception as e:
-            print(f"Supabase Login Error: {e}")
+    throttle_bucket = f"login:{client_ip()}"
+    if not throttle_hit(throttle_bucket, limit=8, window_seconds=600):
+        return jsonify(
+            {"error": "Too many failed sign-in attempts. Please wait a few minutes and try again."}
+        ), 429
 
-    # Check Mock Users
-    user_rec = next((u for u in MOCK_USERS if u['email'] == email), None)
-    if not user_rec:
-        # Create user automatically for seamless testing if password passes minimal length
-        user_id = get_mock_user_id(email)
-        name = email.split('@')[0].capitalize()
-        hashed_pw = generate_password_hash(password)
-        user_rec = {"id": user_id, "name": name, "email": email, "password_hash": hashed_pw}
-        MOCK_USERS.append(user_rec)
-        save_mock_db()
-        session['user'] = {"id": user_id, "name": name, "email": email}
-        return jsonify({"success": True, "user": session['user']})
+    try:
+        res = (
+            supabase.table("users")
+            .select("id,email,name,password_hash")
+            .eq("email", email)
+            .execute()
+        )
+    except Exception as e:
+        print(f"Supabase login error: {e}", flush=True)
+        return jsonify({"error": "Could not sign you in. Please try again."}), 500
 
-    stored_hash = user_rec.get('password_hash')
-    if stored_hash and not check_password_hash(stored_hash, password):
+    if not res.data:
+        return jsonify({"error": "Invalid email or password."}), 401
+
+    user_rec = res.data[0]
+    stored_hash = user_rec.get("password_hash")
+
+    # Accounts created via Google have no password: never allow passwordless login here.
+    if not stored_hash:
+        return jsonify(
+            {"error": "This account was created with Google. Please sign in with Google."}
+        ), 401
+
+    if not check_password_hash(stored_hash, password):
         return jsonify({"error": "Incorrect password. Please try again."}), 401
 
-    session['user'] = {"id": user_rec['id'], "name": user_rec.get('name', 'User'), "email": user_rec['email']}
-    return jsonify({"success": True, "user": session['user']})
+    throttle_clear(throttle_bucket)
+    user = start_session(user_rec)
+    return jsonify({"success": True, "user": user})
 
 @app.route('/login')
 def login():
+    # Google sign-in requires configured OAuth credentials; there is no guest fallback.
+    if get_current_user():
+        return redirect(url_for('dashboard'))
+
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        return auth_error_redirect('Google sign-in is not configured. Please use email and password.')
+
     try:
-        client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
-        client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "")
-        
-        # If client ID is placeholder or missing, fallback to seamless guest login
-        if not client_id or "YOUR_CLIENT_ID" in client_id or not client_secret:
-            return redirect(url_for('login_guest'))
-            
-        # Google OAuth strictly forbids private IP addresses (10.x.x.x, 192.168.x.x, 172.16-31.x.x)
-        host = request.host.split(':')[0]
-        import re
-        is_private_ip = bool(re.match(r'^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)', host))
-        if is_private_ip:
-            print(f"Google OAuth does not allow private IP ({host}). Falling back to Guest Login.", flush=True)
-            return redirect(url_for('login_guest'))
-            
-        redirect_uri = url_for('authorize', _external=True)
-        return oauth.google.authorize_redirect(redirect_uri)
+        return oauth.google.authorize_redirect(google_redirect_uri())
     except Exception as e:
-        print(f"Google OAuth Error (falling back to Guest Login): {e}", flush=True)
-        return redirect(url_for('login_guest'))
+        print(f"Google OAuth init error: {e}", flush=True)
+        return auth_error_redirect('Could not start Google sign-in. Please try again.')
 
-
-@app.route('/login-guest')
-def login_guest():
-    email = "guest@example.com"
-    name = "Guest User"
-    
-    if supabase:
-        try:
-            # Check if guest user exists in DB
-            res = supabase.table('users').select('*').eq('email', email).execute()
-            if not res.data:
-                new_user = supabase.table('users').insert({"email": email, "name": name}).execute()
-                user_record = new_user.data[0]
-            else:
-                user_record = res.data[0]
-            session['user'] = user_record
-        except Exception as e:
-            print(f"Database error during guest login: {e}", flush=True)
-            session['user'] = {"id": get_mock_user_id(email), "email": email, "name": name}
-    else:
-        session['user'] = {"id": get_mock_user_id(email), "email": email, "name": name}
-        
-    return redirect(url_for('dashboard'))
 
 @app.route('/authorize')
 def authorize():
     try:
+        # Authlib validates the OAuth state and the ID token (issuer, audience, nonce).
         token = oauth.google.authorize_access_token()
-        user_info = token.get('userinfo')
-        if not user_info:
+    except Exception as e:
+        print(f"Google OAuth token error: {e}", flush=True)
+        return auth_error_redirect('Google sign-in failed. Please try again.')
+
+    user_info = token.get('userinfo') if token else None
+    if not user_info:
+        try:
             resp = oauth.google.get('https://openidconnect.googleapis.com/v1/userinfo', token=token)
             user_info = resp.json()
-            
-        email = user_info.get('email', 'google_user@example.com')
-        name = user_info.get('name') or email.split('@')[0]
-        
-        user_record = None
-        if supabase:
-            try:
-                res = supabase.table('users').select('*').eq('email', email).execute()
-                if not res.data:
-                    new_user = supabase.table('users').insert({"email": email, "name": name}).execute()
-                    user_record = new_user.data[0]
-                else:
-                    user_record = res.data[0]
-            except Exception as db_err:
-                print(f"Database error during sync: {db_err}", flush=True)
-            
-        if not user_record:
-            user_id = get_mock_user_id(email)
-            existing_user = next((u for u in MOCK_USERS if u['email'] == email), None)
-            if not existing_user:
-                existing_user = {
-                    "id": user_id,
-                    "name": name,
-                    "email": email,
-                    "auth_provider": "google",
-                    "created_at": datetime.now().isoformat()
-                }
-                MOCK_USERS.append(existing_user)
-                save_mock_db()
-            user_record = existing_user
+        except Exception as e:
+            print(f"Google userinfo error: {e}", flush=True)
+            return auth_error_redirect('Could not read your Google profile. Please try again.')
 
-        session['user'] = {"id": user_record['id'], "email": email, "name": name}
-            
-        return redirect(url_for('dashboard'))
-    except Exception as e:
-        print(f"Error during authorization (falling back to Guest): {e}", flush=True)
-        return redirect(url_for('login_guest'))
+    email = clean_text(user_info.get('email'), 254).lower()
+    if not email:
+        return auth_error_redirect('Could not read your Google email. Please try again.')
+
+    # Only accept Google accounts whose email is verified (never create a user otherwise).
+    email_verified = user_info.get('email_verified')
+    if isinstance(email_verified, str):
+        email_verified = email_verified.lower() == 'true'
+    if email_verified is not True:
+        return auth_error_redirect('Your Google email is not verified. Please verify it and try again.')
+
+    if not supabase:
+        return auth_error_redirect(db_unavailable_message())
+
+    google_name = clean_text(user_info.get('name'), 80) or email.split('@')[0]
+
+    try:
+        res = supabase.table('users').select('id,email,name,password_hash').eq('email', email).execute()
+        if res.data:
+            user_record = res.data[0]
+        else:
+            created = supabase.table('users').insert({"email": email, "name": google_name}).execute()
+            if not created.data:
+                return auth_error_redirect('Could not create your account. Please try again.')
+            user_record = created.data[0]
+    except Exception as db_err:
+        print(f"Database error during Google sign-in: {db_err}", flush=True)
+        return auth_error_redirect('Could not sign you in. Please try again.')
+
+    start_session(user_record)
+    return redirect(url_for('dashboard'))
 
 
-@app.route('/logout')
+@app.route('/logout', methods=['GET', 'POST'])
 def logout():
-    session.pop('user', None)
-    return redirect(url_for('index'))
+    session.clear()
+    response = redirect(url_for('auth_page'))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 
 @app.route('/dashboard')
 def dashboard():
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
+        return redirect(url_for('auth_page'))
     return render_template('dashboard.html', user=user)
 
-# --- MOCK DB FALLBACK ---
-import uuid
-import os
-import json
+# ============================================================
+# DATA ACCESS HELPERS (Supabase only - no mock / file fallback)
+# ============================================================
 
-MOCK_DB_FILE = 'mock_db.json'
-if os.path.exists(MOCK_DB_FILE):
-    with open(MOCK_DB_FILE, 'r') as f:
-        _mock_db = json.load(f)
-        MOCK_HABITS = _mock_db.get('habits', [])
-        MOCK_LOGS = _mock_db.get('logs', [])
-        MOCK_WORKOUT_LOGS = _mock_db.get('workout_logs', [])
-        MOCK_USERS = _mock_db.get('users', [])
-else:
-    MOCK_HABITS = []
-    MOCK_LOGS = []
-    MOCK_WORKOUT_LOGS = []
-    MOCK_USERS = []
+def db_error(message, status=503):
+    return jsonify({"error": message}), status
 
-def save_mock_db():
-    with open(MOCK_DB_FILE, 'w') as f:
-        json.dump({
-            'habits': MOCK_HABITS, 
-            'logs': MOCK_LOGS, 
-            'workout_logs': MOCK_WORKOUT_LOGS,
-            'users': MOCK_USERS
-        }, f)
+
+def fetch_user_habits(user_id):
+    res = supabase.table('habits').select('*').eq('user_id', user_id).execute()
+    return res.data or []
+
+
+def fetch_habit(habit_id, user_id):
+    """Fetch a habit only when it belongs to the given user."""
+    res = (
+        supabase.table('habits')
+        .select('*')
+        .eq('id', habit_id)
+        .eq('user_id', user_id)
+        .limit(1)
+        .execute()
+    )
+    return res.data[0] if res.data else None
+
+
+def fetch_habit_logs(habit_ids, only_completed=False):
+    if not habit_ids:
+        return []
+    query = supabase.table('habit_logs').select('*').in_('habit_id', habit_ids)
+    if only_completed:
+        query = query.eq('completed', True)
+    res = query.execute()
+    return res.data or []
+
+
+def fetch_session_logs(habit_id, user_id):
+    """Session/tracker logs from workout_logs, with a `date` alias used by templates."""
+    res = (
+        supabase.table('workout_logs')
+        .select('*')
+        .eq('habit_id', habit_id)
+        .eq('user_id', user_id)
+        .order('log_date', desc=True)
+        .execute()
+    )
+    rows = res.data or []
+    for row in rows:
+        row['date'] = str(row.get('log_date') or '')
+        if not isinstance(row.get('exercises_done'), list):
+            row['exercises_done'] = []
+    return rows
+
+
+def calculate_habit_progress(habit, completed_logs):
+    """Attach total_completions/progress/days_remaining to a habit dict in place."""
+    today_date = date.today()
+    habit['total_completions'] = len(completed_logs)
+    habit['progress'] = None
+    habit['days_remaining'] = None
+    habit['total_days'] = None
+
+    start = habit.get('start_date')
+    end = habit.get('end_date')
+    if not start or not end:
+        return habit
+
+    try:
+        start_date = datetime.strptime(str(start)[:10], '%Y-%m-%d').date()
+        end_date = datetime.strptime(str(end)[:10], '%Y-%m-%d').date()
+    except ValueError:
+        return habit
+
+    total_days = (end_date - start_date).days + 1
+    if total_days <= 0:
+        return habit
+
+    days_left = max((end_date - today_date).days, 0)
+    progress = int((len(completed_logs) / total_days) * 100)
+    habit['progress'] = min(progress, 100)
+    habit['days_remaining'] = days_left
+    habit['total_days'] = total_days
+    return habit
+
+
+def mark_habit_completed(habit_id, day_str):
+    """Mark a habit as completed for a given day (idempotent)."""
+    supabase.table('habit_logs').upsert(
+        {"habit_id": habit_id, "completed_date": day_str, "completed": True},
+        on_conflict='habit_id,completed_date',
+    ).execute()
 
 @app.route('/api/habits', methods=['GET', 'POST'])
 def handle_habits():
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
-    global MOCK_HABITS, MOCK_LOGS
+    if not supabase:
+        return db_error("Database is not configured.")
 
     if request.method == 'POST':
-        # Write debug logs to a file in the workspace
-        with open("app.log", "a", encoding="utf-8") as log_file:
-            log_file.write(f"\n--- POST /api/habits request received ---\n")
-            log_file.write(f"Headers: {dict(request.headers)}\n")
-            log_file.write(f"Session User: {user}\n")
-            
-            try:
-                data = request.get_json(silent=True)
-                log_file.write(f"Request JSON: {data}\n")
-            except Exception as parse_err:
-                log_file.write(f"JSON Parse Exception: {parse_err}\n")
-                return jsonify({"error": "Failed to parse JSON", "details": str(parse_err)}), 400
-                
-            if not data:
-                log_file.write("Error: Request body is empty or not JSON\n")
-                return jsonify({"error": "Request body must be JSON"}), 400
-                
-            name = data.get('name')
-            schedule_time = data.get('schedule_time', 'Anytime')
-            start_time = data.get('start_time')
-            end_time = data.get('end_time')
-            start_date = data.get('start_date')
-            end_date = data.get('end_date')
-            
-            log_file.write(f"Extracted fields - name: {name}, schedule_time: {schedule_time}, start_time: {start_time}, end_time: {end_time}, start_date: {start_date}, end_date: {end_date}\n")
-            
-            if not name:
-                log_file.write("Error: Name is missing or empty\n")
-                return jsonify({"error": "Name is required"}), 400
-                
-            insert_data = {
-                "user_id": user['id'], 
-                "name": name, 
-                "schedule_time": schedule_time,
-                "start_time": start_time,
-                "end_time": end_time,
-                "start_date": start_date,
-                "end_date": end_date
-            }
-            
-            if supabase:
-                try:
-                    log_file.write(f"Attempting Supabase insert: {insert_data}\n")
-                    res = supabase.table('habits').insert(insert_data).execute()
-                    log_file.write(f"Supabase result: {res.data}\n")
-                    if res.data:
-                        return jsonify(res.data[0]), 201
-                    else:
-                        log_file.write("Warning: Supabase returned empty data list, falling back to mock\n")
-                except Exception as e:
-                    import traceback
-                    log_file.write(f"Supabase insertion exception: {e}\n")
-                    log_file.write(f"Traceback:\n{traceback.format_exc()}\n")
-                    print(f"DB Insert Error (Falling back to Mock): {e}")
-            else:
-                log_file.write("Supabase is disabled, falling back to mock\n")
-                
-            # Mock insert
-            new_habit = {**insert_data, "id": str(uuid.uuid4()), "created_at": str(datetime.now())}
-            MOCK_HABITS.append(new_habit)
-            save_mock_db()
-            log_file.write(f"Mock habit created: {new_habit}\n")
-            return jsonify(new_habit), 201
-        
-    # Helper to calculate progress
-    def calculate_progress(habits, all_logs):
-        today_date = date.today()
-        for h in habits:
-            logs_count = sum(1 for l in all_logs if l['habit_id'] == h['id'] and l['completed'])
-            h['total_completions'] = logs_count
-            h['progress'] = None
-            h['days_remaining'] = None
-            h['total_days'] = None
-            
-            if h.get('start_date') and h.get('end_date'):
-                try:
-                    s_date = datetime.strptime(h['start_date'], '%Y-%m-%d').date()
-                    e_date = datetime.strptime(h['end_date'], '%Y-%m-%d').date()
-                    
-                    total_days = (e_date - s_date).days + 1
-                    days_left = (e_date - today_date).days
-                    if days_left < 0: days_left = 0
-                    
-                    progress = int((logs_count / total_days) * 100) if total_days > 0 else 0
-                    if progress > 100: progress = 100
-                    
-                    h['progress'] = progress
-                    h['days_remaining'] = days_left
-                    h['total_days'] = total_days
-                except Exception as e:
-                    pass
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "Request body must be JSON"}), 400
 
-    # GET habits
-    today_str = date.today().isoformat()
-    if supabase:
+        name = clean_text(data.get('name'), 120)
+        if not name:
+            return jsonify({"error": "Name is required"}), 400
+
         try:
-            res = supabase.table('habits').select('*').eq('user_id', user['id']).execute()
-            habits = res.data
-            
-            logs_res = supabase.table('habit_logs').select('*').in_('habit_id', [h['id'] for h in habits]).execute() if habits else None
-            all_logs = logs_res.data if logs_res else []
-            
-            completed_today = {log['habit_id']: log['completed'] for log in all_logs if log['completed_date'] == today_str}
-            
-            for h in habits:
-                h['completed_today'] = completed_today.get(h['id'], False)
-                
-            calculate_progress(habits, all_logs)
-            return jsonify(habits)
-        except Exception as e:
-            print(f"DB Select Error (Falling back to Mock): {e}")
+            insert_data = {
+                "user_id": user['id'],
+                "name": name,
+                "schedule_time": clean_text(data.get('schedule_time'), 40) or 'Anytime',
+                "start_time": clean_optional_time(data.get('start_time')),
+                "end_time": clean_optional_time(data.get('end_time')),
+                "start_date": clean_optional_date(data.get('start_date')),
+                "end_date": clean_optional_date(data.get('end_date')),
+            }
+        except ValueError:
+            return jsonify({"error": "Invalid date or time format."}), 400
 
-    # Mock GET
-    habits = [h.copy() for h in MOCK_HABITS if h['user_id'] == user['id']]
-    for h in habits:
-        h['completed_today'] = any(l['habit_id'] == h['id'] and l['completed_date'] == today_str and l['completed'] for l in MOCK_LOGS)
-    calculate_progress(habits, MOCK_LOGS)
+        if (
+            insert_data['start_date']
+            and insert_data['end_date']
+            and insert_data['start_date'] > insert_data['end_date']
+        ):
+            return jsonify({"error": "End date must be on or after the start date."}), 400
+
+        try:
+            res = supabase.table('habits').insert(insert_data).execute()
+        except Exception as e:
+            print(f"Supabase habit insert error: {e}", flush=True)
+            return db_error("Could not save your habit. Please try again.")
+
+        if not res.data:
+            return db_error("Could not save your habit. Please try again.")
+        return jsonify(res.data[0]), 201
+
+    today_str = date.today().isoformat()
+
+    try:
+        habits = fetch_user_habits(user['id'])
+        all_logs = fetch_habit_logs([h['id'] for h in habits])
+    except Exception as e:
+        print(f"Supabase habit select error: {e}", flush=True)
+        return db_error("Could not load your habits. Please try again.")
+
+    completed_today = {
+        log['habit_id']: bool(log.get('completed'))
+        for log in all_logs
+        if str(log.get('completed_date')) == today_str
+    }
+
+    for habit in habits:
+        habit['completed_today'] = completed_today.get(habit['id'], False)
+        completed = [
+            log for log in all_logs
+            if log['habit_id'] == habit['id'] and log.get('completed')
+        ]
+        calculate_habit_progress(habit, completed)
+
     return jsonify(habits)
 
 @app.route('/api/habits/<habit_id>', methods=['DELETE'])
@@ -441,91 +653,67 @@ def delete_habit(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
-    global MOCK_HABITS, MOCK_LOGS
-    
-    if supabase:
-        try:
-            supabase.table('habit_logs').delete().eq('habit_id', habit_id).execute()
-            supabase.table('habits').delete().eq('id', habit_id).eq('user_id', user['id']).execute()
-            return jsonify({"success": True, "message": "Habit deleted"})
-        except Exception as e:
-            print(f"DB Delete Error (Falling back to Mock): {e}")
-            
-    # Mock delete
-    MOCK_HABITS = [h for h in MOCK_HABITS if not (h['id'] == habit_id and h['user_id'] == user['id'])]
-    MOCK_LOGS = [l for l in MOCK_LOGS if l['habit_id'] != habit_id]
-    save_mock_db()
-    
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    try:
+        owned = (
+            supabase.table('habits')
+            .select('id')
+            .eq('id', habit_id)
+            .eq('user_id', user['id'])
+            .execute()
+        )
+    except Exception as e:
+        print(f"Supabase habit lookup error: {e}", flush=True)
+        return db_error("Could not delete the habit. Please try again.")
+
+    if not owned.data:
+        return jsonify({"error": "Habit not found"}), 404
+
+    try:
+        # habit_logs / workout_logs are removed by ON DELETE CASCADE.
+        supabase.table('habits').delete().eq('id', habit_id).eq('user_id', user['id']).execute()
+    except Exception as e:
+        print(f"Supabase habit delete error: {e}", flush=True)
+        return db_error("Could not delete the habit. Please try again.")
+
     return jsonify({"success": True, "message": "Habit deleted"})
+
 
 @app.route('/habit/<habit_id>')
 def habit_detail(habit_id):
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
-        
-    global MOCK_HABITS, MOCK_LOGS
-    
-    habit = None
-    all_logs = []
-    
-    if supabase:
-        try:
-            res = supabase.table('habits').select('*').eq('id', habit_id).eq('user_id', user['id']).execute()
-            if res.data:
-                habit = res.data[0]
-                logs_res = supabase.table('habit_logs').select('*').eq('habit_id', habit_id).execute()
-                all_logs = logs_res.data
-        except:
-            pass
-            
-    if not habit:
-        habit = next((h for h in MOCK_HABITS if h['id'] == habit_id and h['user_id'] == user['id']), None)
-        if habit:
-            all_logs = [l for l in MOCK_LOGS if l['habit_id'] == habit_id]
-            
+        return redirect(url_for('auth_page'))
+    if not supabase:
+        return "Database is not configured.", 503
+
+    habit = fetch_habit(habit_id, user['id'])
     if not habit:
         return "Habit not found", 404
-        
-    # Calculate progress
-    today_date = date.today()
-    logs_count = sum(1 for l in all_logs if l['completed'])
-    habit['total_completions'] = logs_count
-    habit['progress'] = None
-    habit['days_remaining'] = None
-    habit['total_days'] = None
-    
-    if habit.get('start_date') and habit.get('end_date'):
-        try:
-            s_date = datetime.strptime(habit['start_date'], '%Y-%m-%d').date()
-            e_date = datetime.strptime(habit['end_date'], '%Y-%m-%d').date()
-            total_days = (e_date - s_date).days + 1
-            days_left = (e_date - today_date).days
-            if days_left < 0: days_left = 0
-            
-            progress = int((logs_count / total_days) * 100) if total_days > 0 else 0
-            if progress > 100: progress = 100
-            
-            habit['progress'] = progress
-            habit['days_remaining'] = days_left
-            habit['total_days'] = total_days
-        except:
-            pass
-            
+
+    try:
+        completed_logs = fetch_habit_logs([habit_id], only_completed=True)
+    except Exception as e:
+        print(f"Supabase habit log fetch error: {e}", flush=True)
+        return "Could not load this habit right now.", 503
+
+    calculate_habit_progress(habit, completed_logs)
+
     # Calculate Guidance
     guidance = "Stay consistent! Every day counts towards building this habit. Try setting a specific daily alarm to remind yourself."
     if habit['progress'] is not None:
         daysPassed = habit['total_days'] - habit['days_remaining']
         expectedProgress = (daysPassed / habit['total_days']) * 100 if habit['total_days'] > 0 else 0
-        
+
         if habit['progress'] >= 100:
             guidance = "Incredible job! You have fully completed this work target. Take a moment to celebrate!"
         elif habit['progress'] >= expectedProgress:
             guidance = "You're ahead of schedule! Keep up the great momentum. Consistency is your superpower right now."
         else:
             guidance = "You're slightly behind. To finish fast, break this down into 15-minute micro-tasks and do one right now without overthinking it!"
-            
+
     return render_template('habit_detail.html', habit=habit, guidance=guidance, user=user)
 
 # ============================================================
@@ -553,19 +741,19 @@ WORKOUT_PLAN = [
 def workout_detail(habit_id):
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
+        return redirect(url_for('auth_page'))
+    if not supabase:
+        return "Database is not configured.", 503
 
-    global MOCK_HABITS, MOCK_WORKOUT_LOGS
-
-    habit = next((h for h in MOCK_HABITS if h['id'] == habit_id and h['user_id'] == user['id']), None)
+    habit = fetch_habit(habit_id, user['id'])
     if not habit:
         return redirect(url_for('dashboard'))
 
     # Calculate current workout day from creation date
-    created_str = habit.get('created_at', str(date.today()))
+    created_str = str(habit.get('created_at') or date.today())
     try:
         created_date = datetime.strptime(created_str[:10], '%Y-%m-%d').date()
-    except:
+    except ValueError:
         created_date = date.today()
 
     days_since_start = (date.today() - created_date).days
@@ -573,9 +761,11 @@ def workout_detail(habit_id):
     today_plan = WORKOUT_PLAN[current_day_index]
     today_str = date.today().isoformat()
 
-    # Get all workout logs for this habit
-    workout_logs = [l for l in MOCK_WORKOUT_LOGS if l['habit_id'] == habit_id]
-    workout_logs_sorted = sorted(workout_logs, key=lambda x: x['date'], reverse=True)
+    try:
+        workout_logs = fetch_session_logs(habit_id, user['id'])
+    except Exception as e:
+        print(f"Supabase workout log fetch error: {e}", flush=True)
+        return "Could not load your workout logs right now.", 503
 
     today_log = next((l for l in workout_logs if l['date'] == today_str), None)
 
@@ -584,7 +774,7 @@ def workout_detail(habit_id):
         habit=habit,
         today_plan=today_plan,
         workout_plan=WORKOUT_PLAN,
-        workout_logs=workout_logs_sorted,
+        workout_logs=workout_logs,
         today_log=today_log,
         days_since_start=days_since_start,
         today_str=today_str
@@ -595,88 +785,100 @@ def log_workout(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
+    if not supabase:
+        return db_error("Database is not configured.")
+    if not fetch_habit(habit_id, user['id']):
+        return jsonify({"error": "Habit not found"}), 404
 
-    global MOCK_WORKOUT_LOGS
     data = request.get_json(silent=True) or {}
 
     today_str = date.today().isoformat()
-    day_label = data.get('day_label', '')
-    exercises_done = data.get('exercises_done', [])
-    day_number = data.get('day_number', 1)
-    notes = data.get('notes', '')
+    exercises_done = data.get('exercises_done')
+    if not isinstance(exercises_done, list):
+        exercises_done = []
+    try:
+        day_number = int(data.get('day_number') or 1)
+    except (TypeError, ValueError):
+        day_number = 1
 
-    # Upsert: remove existing log for today then re-insert
-    MOCK_WORKOUT_LOGS = [l for l in MOCK_WORKOUT_LOGS if not (l['habit_id'] == habit_id and l['date'] == today_str)]
-    new_log = {
-        "id": str(uuid.uuid4()),
+    payload = {
         "habit_id": habit_id,
         "user_id": user['id'],
-        "date": today_str,
+        "log_date": today_str,
         "day_number": day_number,
-        "day_label": day_label,
-        "exercises_done": exercises_done,
-        "notes": notes,
-        "logged_at": datetime.now().isoformat()
+        "day_label": clean_text(data.get('day_label'), 120),
+        "topic": clean_text(data.get('topic'), 160),
+        "exercises_done": [clean_text(item, 200) for item in exercises_done][:50],
+        "notes": clean_text(data.get('notes'), 2000),
+        "mood": clean_text(data.get('mood'), 40),
     }
-    MOCK_WORKOUT_LOGS.append(new_log)
-    save_mock_db()
 
-    # Also mark habit as completed today
-    existing = next((l for l in MOCK_LOGS if l['habit_id'] == habit_id and l['completed_date'] == today_str), None)
-    if not existing:
-        MOCK_LOGS.append({"id": str(uuid.uuid4()), "habit_id": habit_id, "completed_date": today_str, "completed": True})
-        save_mock_db()
+    try:
+        res = supabase.table('workout_logs').upsert(
+            payload, on_conflict='habit_id,log_date'
+        ).execute()
+        mark_habit_completed(habit_id, today_str)
+    except Exception as e:
+        print(f"Supabase workout log error: {e}", flush=True)
+        return db_error("Could not save your workout log. Please try again.")
 
-    return jsonify({"success": True, "log": new_log})
+    saved = res.data[0] if res.data else dict(payload)
+    saved['date'] = str(saved.get('log_date') or today_str)
+    return jsonify({"success": True, "log": saved})
 
 @app.route('/api/workout/<habit_id>/logs', methods=['GET'])
 def get_workout_logs(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-    logs = [l for l in MOCK_WORKOUT_LOGS if l['habit_id'] == habit_id and l['user_id'] == user['id']]
-    return jsonify(sorted(logs, key=lambda x: x['date'], reverse=True))
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    try:
+        return jsonify(fetch_session_logs(habit_id, user['id']))
+    except Exception as e:
+        print(f"Supabase workout logs error: {e}", flush=True)
+        return db_error("Could not load your workout logs. Please try again.")
 
 @app.route('/api/habits/<habit_id>/schedule', methods=['PATCH'])
 def update_habit_schedule(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
+    if not supabase:
+        return db_error("Database is not configured.")
 
-    global MOCK_HABITS
     data = request.get_json(silent=True) or {}
-    start_time = data.get('start_time')
-    end_time = data.get('end_time')
-    schedule_time = data.get('schedule_time')
+    update = {}
+    try:
+        if data.get('start_time'):
+            update['start_time'] = clean_optional_time(data['start_time'])
+        if data.get('end_time'):
+            update['end_time'] = clean_optional_time(data['end_time'])
+    except ValueError:
+        return jsonify({"error": "Invalid time format. Use HH:MM."}), 400
 
-    if supabase:
-        try:
-            update = {}
-            if start_time: update['start_time'] = start_time
-            if end_time: update['end_time'] = end_time
-            if schedule_time: update['schedule_time'] = schedule_time
-            supabase.table('habits').update(update).eq('id', habit_id).eq('user_id', user['id']).execute()
-            return jsonify({"success": True})
-        except Exception as e:
-            print(f"DB Schedule Update Error: {e}")
+    if data.get('schedule_time'):
+        update['schedule_time'] = clean_text(data['schedule_time'], 40)
 
-    # Mock update
-    for h in MOCK_HABITS:
-        if h['id'] == habit_id and h['user_id'] == user['id']:
-            if start_time: h['start_time'] = start_time
-            if end_time: h['end_time'] = end_time
-            if schedule_time: h['schedule_time'] = schedule_time
-            break
-    save_mock_db()
+    if not update:
+        return jsonify({"error": "Nothing to update."}), 400
+
+    if not fetch_habit(habit_id, user['id']):
+        return jsonify({"error": "Habit not found"}), 404
+
+    try:
+        supabase.table('habits').update(update).eq('id', habit_id).eq('user_id', user['id']).execute()
+    except Exception as e:
+        print(f"Supabase schedule update error: {e}", flush=True)
+        return db_error("Could not update the schedule. Please try again.")
+
     return jsonify({"success": True})
 
 # ============================================================
 # UNIVERSAL SMART HABIT TRACKER
 # ============================================================
 
-def clean_goal_title(goal):
-    """Clean and sanitize raw goal strings into concise master titles."""
-    g = (goal or '').strip()
 def parse_time_preference(goal_text):
     """Extracts schedule preference and realistic base start and end time from user goal prompt."""
     goal_lower = (goal_text or '').lower()
@@ -954,41 +1156,30 @@ def generate_smart_fallback_habits(goal):
         }
     ]
 
-MOCK_TRACKER_LOGS_FILE = 'mock_db.json'
-
 @app.route('/tracker/<habit_id>')
 def habit_tracker(habit_id):
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
+        return redirect(url_for('auth_page'))
+    if not supabase:
+        return "Database is not configured.", 503
 
-    global MOCK_HABITS, MOCK_WORKOUT_LOGS
-
-    habit = None
-    if supabase:
-        try:
-            res = supabase.table('habits').select('*').eq('id', habit_id).eq('user_id', user['id']).execute()
-            if res.data:
-                habit = res.data[0]
-        except Exception as e:
-            print(f"Supabase habit fetch error in tracker: {e}")
-
-    if not habit:
-        habit = next((h for h in MOCK_HABITS if h['id'] == habit_id and h['user_id'] == user['id']), None)
-
+    habit = fetch_habit(habit_id, user['id'])
     if not habit:
         return redirect(url_for('dashboard'))
 
     curriculum = generate_habit_curriculum(habit['name'])
 
-    # Workout logs reused as generic tracker logs
-    tracker_logs = [l for l in MOCK_WORKOUT_LOGS if l['habit_id'] == habit_id]
-    tracker_logs_sorted = sorted(tracker_logs, key=lambda x: x['date'], reverse=True)
+    try:
+        tracker_logs = fetch_session_logs(habit_id, user['id'])
+    except Exception as e:
+        print(f"Supabase tracker log fetch error: {e}", flush=True)
+        return "Could not load your sessions right now.", 503
 
-    created_str = habit.get('created_at', str(date.today()))
+    created_str = str(habit.get('created_at') or date.today())
     try:
         created_date = datetime.strptime(created_str[:10], '%Y-%m-%d').date()
-    except:
+    except ValueError:
         created_date = date.today()
 
     days_since_start = (date.today() - created_date).days
@@ -1010,7 +1201,7 @@ def habit_tracker(habit_id):
         habit=habit,
         curriculum=curriculum,
         today_plan=today_plan,
-        tracker_logs=tracker_logs_sorted,
+        tracker_logs=tracker_logs,
         today_log=today_log,
         days_since_start=days_since_start,
         today_str=today_str,
@@ -1022,107 +1213,96 @@ def log_tracker_session(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
+    if not supabase:
+        return db_error("Database is not configured.")
+    if not fetch_habit(habit_id, user['id']):
+        return jsonify({"error": "Habit not found"}), 404
 
-    global MOCK_WORKOUT_LOGS
     data = request.get_json(silent=True) or {}
 
     today_str = date.today().isoformat()
-    topic = data.get('topic', '')
-    subtopics_done = data.get('subtopics_done', [])
-    notes = data.get('notes', '')
-    mood = data.get('mood', '')
-    day_number = data.get('day_number', 1)
-    day_label = data.get('day_label', topic)
+    topic = clean_text(data.get('topic'), 160)
+    subtopics_done = data.get('subtopics_done')
+    if not isinstance(subtopics_done, list):
+        subtopics_done = []
+    try:
+        day_number = int(data.get('day_number') or 1)
+    except (TypeError, ValueError):
+        day_number = 1
 
-    MOCK_WORKOUT_LOGS = [l for l in MOCK_WORKOUT_LOGS if not (l['habit_id'] == habit_id and l['date'] == today_str)]
-    new_log = {
-        "id": str(uuid.uuid4()),
+    payload = {
         "habit_id": habit_id,
         "user_id": user['id'],
-        "date": today_str,
+        "log_date": today_str,
         "day_number": day_number,
-        "day_label": day_label,
+        "day_label": clean_text(data.get('day_label'), 120) or topic,
         "topic": topic,
-        "exercises_done": subtopics_done,
-        "notes": notes,
-        "mood": mood,
-        "logged_at": datetime.now().isoformat()
+        "exercises_done": [clean_text(item, 200) for item in subtopics_done][:50],
+        "notes": clean_text(data.get('notes'), 2000),
+        "mood": clean_text(data.get('mood'), 40),
     }
-    MOCK_WORKOUT_LOGS.append(new_log)
 
-    existing = next((l for l in MOCK_LOGS if l['habit_id'] == habit_id and l['completed_date'] == today_str), None)
-    if not existing:
-        MOCK_LOGS.append({"id": str(uuid.uuid4()), "habit_id": habit_id, "completed_date": today_str, "completed": True})
-    save_mock_db()
+    try:
+        res = supabase.table('workout_logs').upsert(
+            payload, on_conflict='habit_id,log_date'
+        ).execute()
+        mark_habit_completed(habit_id, today_str)
+    except Exception as e:
+        print(f"Supabase tracker log error: {e}", flush=True)
+        return db_error("Could not save your session. Please try again.")
 
-    return jsonify({"success": True, "log": new_log})
+    saved = res.data[0] if res.data else dict(payload)
+    saved['date'] = str(saved.get('log_date') or today_str)
+    return jsonify({"success": True, "log": saved})
 
 @app.route('/api/habits/<habit_id>/mark', methods=['POST'])
 def mark_habit(habit_id):
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    # Ownership check: never let one user toggle another user's habit.
+    if not fetch_habit(habit_id, user['id']):
+        return jsonify({"error": "Habit not found"}), 404
+
     today_str = date.today().isoformat()
-    
-    if supabase:
-        try:
-            res = supabase.table('habit_logs').select('*').eq('habit_id', habit_id).eq('completed_date', today_str).execute()
-            
-            if res.data:
-                current_status = res.data[0]['completed']
-                supabase.table('habit_logs').update({"completed": not current_status}).eq('id', res.data[0]['id']).execute()
-                return jsonify({"completed": not current_status})
-            else:
-                supabase.table('habit_logs').insert({
-                    "habit_id": habit_id,
-                    "completed_date": today_str,
-                    "completed": True
-                }).execute()
-                return jsonify({"completed": True})
-        except Exception as e:
-            print(f"DB Mark Error (Falling back to Mock): {e}")
-            
-    # Mock Mark
-    existing = next((l for l in MOCK_LOGS if l['habit_id'] == habit_id and l['completed_date'] == today_str), None)
-    if existing:
-        existing['completed'] = not existing['completed']
-        save_mock_db()
-        return jsonify({"completed": existing['completed']})
-    else:
-        MOCK_LOGS.append({
-            "id": str(uuid.uuid4()),
-            "habit_id": habit_id,
-            "completed_date": today_str,
-            "completed": True
-        })
-        save_mock_db()
-        return jsonify({"completed": True})
+
+    try:
+        res = supabase.table('habit_logs').select('id,completed').eq('habit_id', habit_id).eq('completed_date', today_str).execute()
+        if res.data:
+            new_status = not bool(res.data[0].get('completed'))
+            supabase.table('habit_logs').update({"completed": new_status}).eq('id', res.data[0]['id']).execute()
+        else:
+            new_status = True
+            supabase.table('habit_logs').insert({
+                "habit_id": habit_id,
+                "completed_date": today_str,
+                "completed": True
+            }).execute()
+    except Exception as e:
+        print(f"Supabase habit mark error: {e}", flush=True)
+        return db_error("Could not update this habit. Please try again.")
+
+    return jsonify({"completed": new_status})
 
 @app.route('/api/stats', methods=['GET'])
 def get_stats():
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
-    habit_ids = []
-    logs = []
-    
-    if supabase:
-        try:
-            habits_res = supabase.table('habits').select('id').eq('user_id', user['id']).execute()
-            habit_ids = [h['id'] for h in habits_res.data]
-            if habit_ids:
-                logs_res = supabase.table('habit_logs').select('*').in_('habit_id', habit_ids).eq('completed', True).execute()
-                logs = logs_res.data
-        except Exception as e:
-            print(f"DB Stats Error (Falling back to Mock): {e}")
-            habit_ids = [h['id'] for h in MOCK_HABITS if h['user_id'] == user['id']]
-            logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-    else:
-        habit_ids = [h['id'] for h in MOCK_HABITS if h['user_id'] == user['id']]
-        logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-    
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    try:
+        habits_res = supabase.table('habits').select('id').eq('user_id', user['id']).execute()
+        habit_ids = [h['id'] for h in habits_res.data]
+        logs = fetch_habit_logs(habit_ids, only_completed=True)
+    except Exception as e:
+        print(f"Supabase stats error: {e}", flush=True)
+        return db_error("Could not load your statistics right now.")
+
     if not habit_ids:
         return jsonify({
             "current_streak": 0,
@@ -1214,30 +1394,18 @@ def get_stats():
 def generate_report():
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
-        
-    habits = []
-    logs = []
-    
-    if supabase:
-        try:
-            habits_res = supabase.table('habits').select('*').eq('user_id', user['id']).execute()
-            habits = habits_res.data
-            habit_ids = [h['id'] for h in habits]
-            
-            if habit_ids:
-                logs_res = supabase.table('habit_logs').select('*').in_('habit_id', habit_ids).eq('completed', True).execute()
-                logs = logs_res.data
-        except Exception as e:
-            print(f"DB Report Error (Falling back to Mock): {e}")
-            habits = [h for h in MOCK_HABITS if h['user_id'] == user['id']]
-            habit_ids = [h['id'] for h in habits]
-            logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-    else:
-        habits = [h for h in MOCK_HABITS if h['user_id'] == user['id']]
+        return redirect(url_for('auth_page'))
+    if not supabase:
+        return "Database is not configured.", 503
+
+    try:
+        habits = fetch_user_habits(user['id'])
         habit_ids = [h['id'] for h in habits]
-        logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-        
+        logs = fetch_habit_logs(habit_ids, only_completed=True)
+    except Exception as e:
+        print(f"Supabase report error: {e}", flush=True)
+        return "Could not generate the report right now.", 503
+
     report_lines = [f"Consistency Report for {user['name']}", "="*40, ""]
     
     # Calculate stats per habit
@@ -1262,28 +1430,22 @@ def get_heatmap():
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
-    logs = []
-    if supabase:
-        try:
-            habits_res = supabase.table('habits').select('id').eq('user_id', user['id']).execute()
-            habit_ids = [h['id'] for h in habits_res.data]
-            if habit_ids:
-                logs_res = supabase.table('habit_logs').select('completed_date').in_('habit_id', habit_ids).eq('completed', True).execute()
-                logs = logs_res.data
-        except Exception as e:
-            print(f"DB Heatmap Error (Falling back to Mock): {e}")
-            habit_ids = [h['id'] for h in MOCK_HABITS if h['user_id'] == user['id']]
-            logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-    else:
-        habit_ids = [h['id'] for h in MOCK_HABITS if h['user_id'] == user['id']]
-        logs = [l for l in MOCK_LOGS if l['habit_id'] in habit_ids and l['completed']]
-        
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    try:
+        habits_res = supabase.table('habits').select('id').eq('user_id', user['id']).execute()
+        habit_ids = [h['id'] for h in habits_res.data]
+        logs = fetch_habit_logs(habit_ids, only_completed=True)
+    except Exception as e:
+        print(f"Supabase heatmap error: {e}", flush=True)
+        return db_error("Could not load your heatmap right now.")
+
     heatmap_data = {}
     for log in logs:
-        date_str = log['completed_date']
+        date_str = str(log['completed_date'])
         heatmap_data[date_str] = heatmap_data.get(date_str, 0) + 1
-        
+
     return jsonify(heatmap_data)
 
 
@@ -1310,7 +1472,7 @@ def chat():
         return jsonify({"error": "Unauthorized"}), 401
         
     data = request.get_json(silent=True) or {}
-    message = data.get('message', '').strip()
+    message = clean_text(data.get('message'), 1000)
     
     if not openai_client:
         return jsonify({"response": generate_smart_chat_fallback(message, user)})
@@ -1336,9 +1498,11 @@ def ai_generate_habits():
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-    
-    data = request.get_json() or {}
-    goal = data.get('goal', 'Improve daily productivity and health').strip()
+    if not supabase:
+        return db_error("Database is not configured.")
+
+    data = request.get_json(silent=True) or {}
+    goal = clean_text(data.get('goal'), 300)
     if not goal:
         goal = 'Improve daily productivity and health'
     
@@ -1372,49 +1536,38 @@ def ai_generate_habits():
         
     saved_habits = []
     for h in generated_habits[:1]:
-        habit_name = h.get('name', '').strip() or clean_goal_title(goal)
-        schedule = h.get('schedule_time', schedule_pref)
-        start_time = h.get('start_time')
-        end_time = h.get('end_time')
-        
-        # Ensure valid non-conflicting time format
+        habit_name = clean_text(h.get('name'), 120) or clean_goal_title(goal)
+        schedule = clean_text(h.get('schedule_time'), 40) or schedule_pref
+        try:
+            start_time = clean_optional_time(h.get('start_time'))
+            end_time = clean_optional_time(h.get('end_time'))
+        except ValueError:
+            start_time, end_time = None, None
+
+        # Ensure a valid, non-conflicting time range
         if not start_time or not end_time or start_time == end_time:
             start_time, end_time = default_start, default_end
-            
+
         # Guarantee no overflow or strange midnight time mismatch
         if schedule.capitalize() == "Night" and (end_time.startswith("08:") or end_time.startswith("07:")):
             start_time, end_time = "21:00", "21:45"
-            
-        inserted = False
-        if supabase:
-            try:
-                res = supabase.table('habits').insert({
-                    'user_id': user['id'],
-                    'name': habit_name,
-                    'schedule_time': schedule,
-                    'start_time': start_time,
-                    'end_time': end_time
-                }).execute()
-                if res.data:
-                    saved_habits.append(res.data[0])
-                    inserted = True
-            except Exception as e:
-                print(f"DB Error inserting AI habit (falling back to Mock): {e}")
-        
-        if not inserted:
-            mock_item = {
-                'id': str(uuid.uuid4()),
+
+        try:
+            res = supabase.table('habits').insert({
                 'user_id': user['id'],
                 'name': habit_name,
                 'schedule_time': schedule,
                 'start_time': start_time,
-                'end_time': end_time,
-                'created_at': datetime.now().isoformat()
-            }
-            MOCK_HABITS.insert(0, mock_item)
-            saved_habits.append(mock_item)
-            
-    save_mock_db()
+                'end_time': end_time
+            }).execute()
+        except Exception as e:
+            print(f"Supabase AI habit insert error: {e}", flush=True)
+            return db_error("Could not save the generated habit. Please try again.")
+
+        if not res.data:
+            return db_error("Could not save the generated habit. Please try again.")
+        saved_habits.append(res.data[0])
+
     return jsonify({"success": True, "habits": saved_habits, "goal": goal})
 
 @app.route('/api/ai/coach-advice', methods=['POST'])
@@ -1423,8 +1576,8 @@ def ai_coach_advice():
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
     
-    data = request.get_json() or {}
-    question = data.get('question', 'How can I stay consistent?')
+    data = request.get_json(silent=True) or {}
+    question = clean_text(data.get('question'), 500) or 'How can I stay consistent?'
     
     advice = ""
     if openai_client:
@@ -1445,42 +1598,55 @@ def ai_coach_advice():
     return jsonify({"advice": advice})
 
 
-# --- ROADMAP & STUDY MOCK ---
-import os, json
-MOCK_ROADMAPS_FILE = 'mock_roadmaps.json'
-if os.path.exists(MOCK_ROADMAPS_FILE):
-    with open(MOCK_ROADMAPS_FILE, 'r') as f:
-        MOCK_USER_ROADMAPS = json.load(f)
-else:
-    MOCK_USER_ROADMAPS = {}
+# --- ROADMAP & STUDY (stored in Supabase) ---
 
-def save_mock_roadmaps():
-    with open(MOCK_ROADMAPS_FILE, 'w') as f:
-        json.dump(MOCK_USER_ROADMAPS, f)
+def load_roadmap(user_id):
+    res = supabase.table('roadmaps').select('roadmap').eq('user_id', user_id).limit(1).execute()
+    return res.data[0]['roadmap'] if res.data else None
+
+
+def save_roadmap(user_id, roadmap):
+    supabase.table('roadmaps').upsert(
+        {
+            'user_id': user_id,
+            'roadmap': roadmap,
+            'updated_at': datetime.now(timezone.utc).isoformat(),
+        },
+        on_conflict='user_id',
+    ).execute()
+
 
 @app.route('/roadmap')
 def roadmap_page():
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
+        return redirect(url_for('auth_page'))
     return render_template('roadmap.html', user=user)
 
 @app.route('/study')
 def study_page():
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
-    
+        return redirect(url_for('auth_page'))
+    if not supabase:
+        return "Database is not configured.", 503
+
     force_new = request.args.get('new') == 'true'
-    roadmap = None if force_new else MOCK_USER_ROADMAPS.get(user['id'])
-        
+
+    roadmap = None
+    if not force_new:
+        try:
+            roadmap = load_roadmap(user['id'])
+        except Exception as e:
+            print(f"Supabase roadmap load error: {e}", flush=True)
+
     return render_template('study.html', user=user, roadmap=roadmap)
 
 @app.route('/invoice')
 def invoice_page():
     user = get_current_user()
     if not user:
-        return redirect(url_for('index'))
+        return redirect(url_for('auth_page'))
     
     invoice_data = {
         "invoice_number": "INV-2026-8942",
@@ -1542,8 +1708,8 @@ def generate_roadmap():
         return jsonify({"error": "Unauthorized"}), 401
     
     data = request.get_json(silent=True) or {}
-    topic = data.get('topic', 'General Learning')
-    duration = data.get('duration', '1 month')
+    topic = clean_text(data.get('topic'), 120) or 'General Learning'
+    duration = clean_text(data.get('duration'), 60) or '1 month'
     
     try:
         if not openai_client:
@@ -1620,18 +1786,25 @@ def confirm_roadmap():
     user = get_current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
-        
+    if not supabase:
+        return db_error("Database is not configured.")
+
     data = request.get_json(silent=True) or {}
-    if not data or not data.get('roadmap'):
+    roadmap = data.get('roadmap')
+    if not isinstance(roadmap, dict) or not roadmap:
         return jsonify({"error": "Invalid data"}), 400
-        
-    MOCK_USER_ROADMAPS[user['id']] = data['roadmap']
-    save_mock_roadmaps()
-    
+
+    try:
+        save_roadmap(user['id'], roadmap)
+    except Exception as e:
+        print(f"Supabase roadmap save error: {e}", flush=True)
+        return db_error("Could not save your roadmap. Please try again.")
+
     return jsonify({"success": True, "redirect": url_for('study_page')})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
-    app.run(host='0.0.0.0', port=port, debug=True)
+    # Debug mode must never be enabled in production.
+    app.run(host='0.0.0.0', port=port, debug=not IS_PRODUCTION)
 
 

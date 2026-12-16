@@ -32,7 +32,7 @@
         </div>
 
         <!-- Alert Error Message -->
-        <div id="auth-alert" class="auth-alert" style="display: none;">
+        <div id="auth-alert" class="auth-alert" role="alert" aria-live="assertive" style="display: none;">
             <i class="fa-solid fa-circle-exclamation"></i> <span id="auth-alert-msg">Error</span>
         </div>
 
@@ -44,10 +44,7 @@
             </div>
 
             <div class="form-group">
-                <div class="label-row">
-                    <label for="login-password"><i class="fa-solid fa-lock"></i> Password</label>
-                    <a href="javascript:void(0)" onclick="alert('For guest mode or quick login, try Sandbox Mode or enter any email/password.')" class="forgot-link">Forgot?</a>
-                </div>
+                <label for="login-password"><i class="fa-solid fa-lock"></i> Password</label>
                 <div class="input-password-wrap">
                     <input type="password" id="login-password" class="auth-input" placeholder="••••••••" required autocomplete="current-password">
                     <button type="button" class="toggle-pw-btn" onclick="togglePassword('login-password', this)">
@@ -76,7 +73,7 @@
             <div class="form-group">
                 <label for="reg-password"><i class="fa-solid fa-lock"></i> Password</label>
                 <div class="input-password-wrap">
-                    <input type="password" id="reg-password" class="auth-input" placeholder="At least 4 characters" required minlength="4" autocomplete="new-password">
+                    <input type="password" id="reg-password" class="auth-input" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
                     <button type="button" class="toggle-pw-btn" onclick="togglePassword('reg-password', this)">
                         <i class="fa-regular fa-eye"></i>
                     </button>
@@ -93,21 +90,23 @@
             <span>OR CONTINUE WITH</span>
         </div>
 
-        <!-- SOCIAL & GUEST OPTIONS -->
+        <!-- SOCIAL LOGIN -->
         <div class="auth-social-row">
-            <a href="/login" class="social-btn google-btn">
+            <a href="/login" class="social-btn google-btn" id="google-btn">
                 <svg width="18" height="18" viewBox="0 0 18 18">
                     <path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/>
                     <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.84-2.2c-.76.53-1.78.9-3.12.9-2.38 0-4.4-1.57-5.12-3.74L.97 13.04C2.45 15.98 5.48 18 9 18z"/>
                     <path fill="#FBBC05" d="M3.88 10.78A5.54 5.54 0 0 1 3.58 9c0-.62.11-1.22.3-1.78L.97 4.96A8.97 8.97 0 0 0 0 9c0 1.45.35 2.82.97 4.04l2.91-2.26z"/>
                     <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.45 2.02.97 4.96l2.91 2.26C4.6 5.05 6.62 3.58 9 3.58z"/>
                 </svg>
-                Google Login
-            </a>
-            <a href="/login-guest" class="social-btn guest-btn">
-                <i class="fa-solid fa-eye text-cyan"></i> Sandbox Guest
+                Continue with Google
             </a>
         </div>
+
+        <p class="auth-note">
+            <i class="fa-solid fa-shield-halved"></i>
+            Every account is verified. There is no guest or demo login.
+        </p>
 
         <div class="auth-footer-text">
             Protected by 256-bit SSL encryption &bull; <a href="/">Back to Home</a>
@@ -154,13 +153,25 @@ function showAlert(msg) {
     const alertBox = document.getElementById('auth-alert');
     document.getElementById('auth-alert-msg').textContent = msg;
     alertBox.style.display = 'flex';
+    alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showSuccess(msg) {
+    const alertBox = document.getElementById('auth-alert');
+    alertBox.classList.add('auth-alert-success');
+    document.getElementById('auth-alert-msg').textContent = msg;
+    alertBox.style.display = 'flex';
 }
 
 async function handleLogin(e) {
     e.preventDefault();
     const email = document.getElementById('login-email').value.trim();
-    const password = document.getElementById('login-password').value.trim();
+    // Passwords are never trimmed: whitespace can be part of a valid password.
+    const password = document.getElementById('login-password').value;
     const btn = document.getElementById('login-btn');
+    const alertBox = document.getElementById('auth-alert');
+    alertBox.classList.remove('auth-alert-success');
+    alertBox.style.display = 'none';
 
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing In...';
@@ -171,27 +182,30 @@ async function handleLogin(e) {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ email, password })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
-            window.location.href = '/dashboard';
-        } else {
-            showAlert(data.error || 'Invalid credentials. Please try again.');
-            btn.disabled = false;
-            btn.innerHTML = '<span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right"></i>';
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Signed In — Redirecting...';
+            showSuccess('Signed in successfully. Redirecting to your dashboard...');
+            window.location.assign('/dashboard');
+            return;
         }
+        showAlert(data.error || 'Invalid email or password. Please try again.');
     } catch(err) {
-        showAlert('Network error. Please try again.');
-        btn.disabled = false;
-        btn.innerHTML = '<span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right"></i>';
+        showAlert('Network error. Please check your connection and try again.');
     }
+    btn.disabled = false;
+    btn.innerHTML = '<span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right"></i>';
 }
 
 async function handleRegister(e) {
     e.preventDefault();
     const name = document.getElementById('reg-name').value.trim();
     const email = document.getElementById('reg-email').value.trim();
-    const password = document.getElementById('reg-password').value.trim();
+    const password = document.getElementById('reg-password').value;
     const btn = document.getElementById('register-btn');
+    const alertBox = document.getElementById('auth-alert');
+    alertBox.classList.remove('auth-alert-success');
+    alertBox.style.display = 'none';
 
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
@@ -202,20 +216,31 @@ async function handleRegister(e) {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ name, email, password })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
-            window.location.href = '/dashboard';
-        } else {
-            showAlert(data.error || 'Could not register account.');
-            btn.disabled = false;
-            btn.innerHTML = '<span>Create Free Account</span> <i class="fa-solid fa-rocket"></i>';
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Account Created — Redirecting...';
+            showSuccess('Account created. Redirecting to your dashboard...');
+            window.location.assign('/dashboard');
+            return;
         }
+        showAlert(data.error || 'Could not register account.');
     } catch(err) {
-        showAlert('Network error. Please try again.');
-        btn.disabled = false;
-        btn.innerHTML = '<span>Create Free Account</span> <i class="fa-solid fa-rocket"></i>';
+        showAlert('Network error. Please check your connection and try again.');
     }
+    btn.disabled = false;
+    btn.innerHTML = '<span>Create Free Account</span> <i class="fa-solid fa-rocket"></i>';
 }
+
+// Show errors passed back by the server (e.g. a failed Google sign-in).
+(function () {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get('error');
+    if (err) {
+        showAlert(err);
+        // Clean the URL so a refresh does not re-show the message.
+        window.history.replaceState({}, '', window.location.pathname);
+    }
+})();
 </script>
 
 <style>
@@ -317,18 +342,6 @@ async function handleRegister(e) {
     align-items: center;
     gap: 6px;
 }
-.label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.forgot-link {
-    font-size: 0.78rem;
-    color: var(--primary, #0ea5e9);
-    text-decoration: none;
-    font-weight: 600;
-}
-.forgot-link:hover { text-decoration: underline; }
 .auth-input {
     width: 100%;
     background: rgba(255, 255, 255, 0.04);
@@ -413,7 +426,7 @@ async function handleRegister(e) {
 }
 .auth-social-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 10px;
 }
 .social-btn {
@@ -448,6 +461,30 @@ async function handleRegister(e) {
     font-weight: 600;
 }
 .auth-footer-text a:hover { text-decoration: underline; }
+.auth-alert-success {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #34d399;
+}
+.auth-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 1rem 0 0;
+    font-size: 0.76rem;
+    color: var(--text-muted, #94a3b8);
+    text-align: center;
+}
+.auth-note i { color: var(--green, #10b981); }
+@media (max-width: 480px) {
+    .auth-container { padding: 1rem 0.75rem; }
+    .auth-card { padding: 1.75rem 1.25rem; border-radius: 18px; }
+    .auth-logo { font-size: 1.35rem; }
+    .auth-tab { padding: 9px 6px; font-size: 0.8rem; }
+    .auth-input { padding: 11px 14px; font-size: 16px; }
+    .btn-corporate { padding: 12px 16px; }
+}
 @keyframes fadeUp {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }

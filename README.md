@@ -1,58 +1,116 @@
 # Consistency Tracker
 
-A beautiful, full-stack web application designed to help users build daily habits, maintain streaks, and stay motivated. Built with Flask, Supabase, and plain HTML/CSS/JS with modern glassmorphism aesthetics.
+A full-stack habit tracker built with **Flask + Supabase (PostgreSQL) + Google OAuth 2.0**,
+with plain HTML/CSS/JS/Jinja templates and a modern glassmorphism UI.
 
 ## Features
-- **Google OAuth Login**: Secure authentication.
-- **Habit Tracking**: Create unlimited habits and mark them done daily.
-- **Advanced Streaks**: Calculates current and longest global streaks.
-- **Dashboard Analytics**: Visualize weekly progress with Chart.js.
-- **AI Suggestions**: Provides dynamic text based on your recent activity.
-- **Gamification**: Badges unlock at 7, 30, and 100-day streaks.
-- **Responsive & Modern UI**: Dark-mode default, rich colors, smooth animations.
+- **Google OAuth 2.0 login** (Authlib) with verified-email enforcement.
+- **Email + password login/registration** with Werkzeug password hashing.
+- **Habit tracking**: create habits, mark them done daily, streaks and progress.
+- **Session/tracker pages**: per-habit 7-day curriculum, session logs and notes.
+- **Dashboard analytics**: weekly progress chart, heatmap, consistency score.
+- **AI helpers**: habit suggestions, coaching and roadmaps (optional OpenAI key).
+- **No guest / demo login**: every session requires real credentials.
 
-## Setup Instructions
+## Project layout
+```
+app.py                 Flask app (exports `app` for Vercel)
+schema.sql             Supabase SQL schema (idempotent)
+requirements.txt       Python dependencies
+test_db.py             Supabase connectivity + schema check
+test_openai.py         Optional OpenAI check
+tests/test_auth.py     Auth/API regression tests (fake DB, no network)
+templates/             Jinja templates
+static/                CSS / JS assets
+```
 
-### 1. Prerequisites
-- Python 3.8+
-- A Supabase Project (https://supabase.com)
-- Google Cloud Console Project (for OAuth Credentials)
-
-### 2. Database Setup
-1. Go to your Supabase project.
-2. Open the **SQL Editor**.
-3. Copy the contents of `schema.sql` and run it to create the necessary tables and indexes.
-
-### 3. Google OAuth Setup
-1. Go to [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a new project.
-3. Go to **APIs & Services -> Credentials**.
-4. Create an OAuth Client ID (Web Application).
-5. Set Authorized Redirect URIs to: `http://localhost:5000/authorize`
-6. Save your **Client ID** and **Client Secret**.
-
-### 4. Environment Variables
-1. Rename `.env.example` to `.env`.
-2. Fill in the values:
-   - `FLASK_SECRET_KEY`: Any random string.
-   - `SUPABASE_URL`: Your Supabase Project URL.
-   - `SUPABASE_KEY`: Your Supabase `anon` public key.
-   - `GOOGLE_CLIENT_ID`: From Google Cloud.
-   - `GOOGLE_CLIENT_SECRET`: From Google Cloud.
-
-### 5. Running the App
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
+## 1. Database setup (Supabase)
+1. Open your Supabase project → **SQL Editor**.
+2. Paste and run the whole of [`schema.sql`](schema.sql).
+   It is idempotent: it only adds missing tables/columns and never deletes data.
+3. If your project already existed, the script adds the missing pieces:
+   ```sql
+   ALTER TABLE public.users  ADD COLUMN IF NOT EXISTS password_hash TEXT;
+   ALTER TABLE public.habits ADD COLUMN IF NOT EXISTS start_time TIME,
+                             ADD COLUMN IF NOT EXISTS end_time TIME;
    ```
-2. Run the Flask development server:
-   ```bash
-   python app.py
-   ```
-3. Open your browser and navigate to `http://localhost:5000`.
+   It also creates `workout_logs` and `roadmaps` used by the tracker/study pages.
 
-## Hackathon Bonuses Included
-- Clean, production-ready structure.
-- Stunning UI bound to impress judges.
-- "Export Report" frontend logic stubbed out.
-- Gamification and AI-like insights implemented.
+Access model: the backend uses a **server-side key**. Prefer
+`SUPABASE_SERVICE_ROLE_KEY` (RLS can stay enabled). If you only configure the
+publishable/anon key, the tables must not have RLS enabled (the default for
+tables created in the SQL editor) or you must add RLS policies for every
+operation the app performs.
+
+## 2. Google OAuth setup (Google Cloud Console)
+1. Go to <https://console.cloud.google.com/> → create/select a project.
+2. **APIs & Services → OAuth consent screen**: configure it (External is fine).
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**
+   - Authorized JavaScript origins:
+     - `http://localhost:5000`
+     - `https://consistency-tracker-team7-db8a.vercel.app`
+   - Authorized redirect URIs:
+     - `http://localhost:5000/authorize`
+     - `https://consistency-tracker-team7-db8a.vercel.app/authorize`
+4. Copy the **Client ID** and **Client Secret** into the environment variables below.
+
+## 3. Environment variables
+Create `.env` from `.env.example` (never commit `.env`).
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `FLASK_SECRET_KEY` | yes | `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `SUPABASE_URL` | yes | `https://<project>.supabase.co` |
+| `SUPABASE_KEY` | yes | publishable/anon key (server-side only) |
+| `SUPABASE_SERVICE_ROLE_KEY` | recommended | server-side only, never in the browser |
+| `GOOGLE_CLIENT_ID` | yes (Google login) | Google Cloud OAuth client |
+| `GOOGLE_CLIENT_SECRET` | yes (Google login) | Google Cloud OAuth client |
+| `GOOGLE_REDIRECT_URI` | optional | explicit callback; defaults to `<host>/authorize` |
+| `OPENAI_API_KEY` | optional | AI features fall back to built-in text |
+| `OAUTHLIB_INSECURE_TRANSPORT` | local only | `1` for `http://localhost`; never in production |
+
+`FLASK_ENV=production` (or Vercel's `VERCEL=1`) enables Secure cookies, HSTS and
+disables debug mode. Insecure OAuth transport is force-disabled in production.
+
+## 4. Run locally
+```bash
+python -m venv venv
+venv\Scripts\activate          # Windows
+pip install -r requirements.txt
+
+# .env must contain FLASK_SECRET_KEY, SUPABASE_*, GOOGLE_*
+python app.py
+```
+Open <http://localhost:5000>.
+
+## 5. Tests
+```bash
+# Auth/API regression tests (no network, uses an in-memory fake Supabase)
+python -m unittest discover -s tests -v
+
+# Live Supabase connectivity + schema check
+python test_db.py
+```
+
+## 6. Deploy on Vercel
+1. Import the GitHub repo in Vercel (Framework preset: **Other**).
+2. Vercel detects the Python app from the root `app.py` (`app` = WSGI app).
+   `requirements.txt` at the repo root is installed automatically.
+3. Add every variable from the table above under **Settings → Environment
+   Variables** (Production and Preview).
+4. Add the production callback URI to Google Cloud Console:
+   `https://consistency-tracker-team7-db8a.vercel.app/authorize`
+5. Redeploy, then verify:
+   - `GET https://consistency-tracker-team7-db8a.vercel.app/api/health` →
+     `{"status":"ok","database":"ok","google_oauth":"configured"}`
+   - Sign up with email, log in, continue with Google, log out.
+
+## 7. Security notes
+- Passwords are hashed with `generate_password_hash` and verified with
+  `check_password_hash`; passwordless login is rejected.
+- Google accounts are only accepted when `email_verified` is true.
+- Session cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- Mutating `/api/*` requests are rejected when the `Origin`/`Referer` is foreign.
+- Login/registration are rate-limited per IP in memory.
+- Supabase keys stay in server-side environment variables.
