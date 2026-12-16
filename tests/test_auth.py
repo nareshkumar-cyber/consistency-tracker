@@ -20,6 +20,7 @@ os.environ["SUPABASE_URL"] = "https://fake-project.supabase.co"
 os.environ["SUPABASE_KEY"] = "fake-publishable-key"
 os.environ.pop("SUPABASE_SERVICE_ROLE_KEY", None)
 os.environ.pop("VERCEL", None)
+os.environ.pop("VERCEL_ENV", None)
 os.environ["FLASK_ENV"] = "development"
 os.environ.pop("OPENAI_API_KEY", None)
 
@@ -495,6 +496,94 @@ class AuthFlowTests(unittest.TestCase):
             headers={"Origin": "https://evil.example"},
         )
         self.assertEqual(res.status_code, 403)
+
+    # --- configuration / crash regression ------------------------------
+    def test_app_imports_without_any_configuration(self):
+        """Regression: missing env vars must not crash the function at import."""
+        import subprocess
+        import tempfile
+
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        stripped = {
+            "FLASK_SECRET_KEY",
+            "SUPABASE_URL",
+            "SUPABASE_KEY",
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "GOOGLE_CLIENT_ID",
+            "GOOGLE_CLIENT_SECRET",
+            "OPENAI_API_KEY",
+            "VERCEL",
+            "VERCEL_ENV",
+            "FLASK_ENV",
+        }
+        env = {k: v for k, v in os.environ.items() if k not in stripped}
+        env["PYTHONPATH"] = repo_root
+
+        # Run from a scratch directory so load_dotenv() cannot pick up the
+        # developer's real .env file.
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, "-c", "import app; print('import-ok')"],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("import-ok", proc.stdout)
+        self.assertIn("FLASK_SECRET_KEY", proc.stdout)
+
+    def test_missing_session_key_shows_setup_page_instead_of_500(self):
+        original_missing = list(app_module.CONFIG_MISSING)
+        original_fatal = list(app_module.FATAL_CONFIG_MISSING)
+        try:
+            app_module.CONFIG_MISSING = ["FLASK_SECRET_KEY"]
+            app_module.FATAL_CONFIG_MISSING = ["FLASK_SECRET_KEY"]
+
+            page = self.client.get("/")
+            self.assertEqual(page.status_code, 503)
+            body = page.get_data(as_text=True)
+            self.assertIn("Server configuration required", body)
+            self.assertIn("FLASK_SECRET_KEY", body)
+
+            api = self.client.get("/api/habits")
+            self.assertEqual(api.status_code, 503)
+            self.assertEqual(api.get_json()["missing"], ["FLASK_SECRET_KEY"])
+
+            health = self.client.get("/api/health")
+            self.assertEqual(health.status_code, 503)
+            self.assertEqual(health.get_json()["status"], "misconfigured")
+        finally:
+            app_module.CONFIG_MISSING = original_missing
+            app_module.FATAL_CONFIG_MISSING = original_fatal
+
+    def test_missing_database_keeps_pages_up_and_fails_api_cleanly(self):
+        original_missing = list(app_module.CONFIG_MISSING)
+        original_fatal = list(app_module.FATAL_CONFIG_MISSING)
+        original_supabase = app_module.supabase
+        try:
+            app_module.CONFIG_MISSING = ["SUPABASE_URL", "SUPABASE_KEY"]
+            app_module.FATAL_CONFIG_MISSING = []
+            app_module.supabase = None
+
+            self.assertEqual(self.client.get("/").status_code, 200)
+            self.assertEqual(self.client.get("/auth").status_code, 200)
+
+            login = self.client.post(
+                "/api/auth/login",
+                json={"email": "a@example.com", "password": "Password123"},
+            )
+            self.assertEqual(login.status_code, 503)
+            self.assertIn("unavailable", login.get_json()["error"].lower())
+
+            health = self.client.get("/api/health")
+            self.assertEqual(health.status_code, 503)
+            self.assertEqual(health.get_json()["status"], "misconfigured")
+        finally:
+            app_module.CONFIG_MISSING = original_missing
+            app_module.FATAL_CONFIG_MISSING = original_fatal
+            app_module.supabase = original_supabase
 
 
 if __name__ == "__main__":

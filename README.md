@@ -67,11 +67,19 @@ Create `.env` from `.env.example` (never commit `.env`).
 | `GOOGLE_CLIENT_ID` | yes (Google login) | Google Cloud OAuth client |
 | `GOOGLE_CLIENT_SECRET` | yes (Google login) | Google Cloud OAuth client |
 | `GOOGLE_REDIRECT_URI` | optional | explicit callback; defaults to `<host>/authorize` |
+| `COOKIE_SECURE` | optional | force `Secure` cookies on a custom HTTPS host; always on in production |
 | `OPENAI_API_KEY` | optional | AI features fall back to built-in text |
 | `OAUTHLIB_INSECURE_TRANSPORT` | local only | `1` for `http://localhost`; never in production |
 
-`FLASK_ENV=production` (or Vercel's `VERCEL=1`) enables Secure cookies, HSTS and
-disables debug mode. Insecure OAuth transport is force-disabled in production.
+`FLASK_ENV=production` (or Vercel's `VERCEL_ENV=production`) enables Secure
+cookies, HSTS and disables debug mode. Insecure OAuth transport is force-disabled
+in production.
+
+Missing variables are **not** fatal to the process. The app boots, logs
+`CONFIG ERROR: <name> is not set`, and:
+- a missing `FLASK_SECRET_KEY` shows a setup page (503) on every route;
+- a missing Supabase variable keeps the public pages up but data/auth APIs
+  return an explicit 503 while `/api/health` lists the missing names.
 
 ## 4. Run locally
 ```bash
@@ -105,6 +113,23 @@ python test_db.py
    - `GET https://consistency-tracker-team7-db8a.vercel.app/api/health` →
      `{"status":"ok","database":"ok","google_oauth":"configured"}`
    - Sign up with email, log in, continue with Google, log out.
+
+### Troubleshooting: `500 FUNCTION_INVOCATION_FAILED`
+
+That error means the Python file failed to **import**, before Flask could handle
+the request. The Vercel runtime log shows the real traceback under
+**Project → Logs** (or `vercel logs -p consistency-tracker --scope <team>`).
+
+The most common cause is a missing environment variable. This project had no
+environment variables configured at all, so `app.py` raised
+`RuntimeError: FLASK_SECRET_KEY is not set` during import. `app.py` no longer
+raises at import: it records the problem, serves a setup page, and reports it at
+`/api/health`. If the page loads but shows "Server configuration required" (or
+health returns 503), add the missing variables listed there and redeploy.
+
+Do not put `OAUTHLIB_INSECURE_TRANSPORT` in Vercel, and set
+`FLASK_SECRET_KEY` to a fresh 64-character hex value in Production **and**
+Preview.
 
 ## 7. Security notes
 - Passwords are hashed with `generate_password_hash` and verified with

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 import time
 import uuid
 from collections import deque
@@ -30,26 +31,60 @@ load_dotenv()
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 openai_client = OpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
 
-# Vercel sets VERCEL=1. Used to enable Secure cookies, disable debug mode and
-# keep insecure OAuth transport off in production.
-IS_PRODUCTION = bool(os.environ.get("VERCEL")) or os.environ.get("FLASK_ENV") == "production"
+def env_value(name):
+    return (os.environ.get(name) or "").strip()
+
+
+_vercel_env = env_value("VERCEL_ENV").lower()
+# Vercel sets VERCEL_ENV=production|preview|development. Used to enable Secure
+# cookies, disable debug mode and keep insecure OAuth transport off in production.
+IS_PRODUCTION = (
+    os.environ.get("FLASK_ENV") == "production"
+    or _vercel_env in ("production", "preview")
+    or (bool(os.environ.get("VERCEL")) and _vercel_env != "development")
+)
 
 app = Flask(__name__)
 
+# --- Configuration -----------------------------------------------------------
+# Environment problems must never raise during import. When a module raises at
+# import time Vercel aborts the invocation with an opaque
+# "500 FUNCTION_INVOCATION_FAILED" and no hint about the real cause. Instead we
+# collect the problems, keep the process alive, and surface them through
+# /api/health and a setup page.
+CONFIG_MISSING = []
+
+
+def _record_missing(name, reason):
+    if name not in CONFIG_MISSING:
+        CONFIG_MISSING.append(name)
+        print(f"CONFIG ERROR: {name} is not set - {reason}", flush=True)
+
+
 # --- Secure session configuration ---
 # No hardcoded fallback secret: the key must come from the environment.
-secret_key = os.environ.get("FLASK_SECRET_KEY")
+secret_key = env_value("FLASK_SECRET_KEY")
 if not secret_key:
-    raise RuntimeError(
-        "FLASK_SECRET_KEY is not set. Configure it in your environment "
-        "(or in .env for local development) before starting the app."
-    )
+    # Ephemeral key: real sessions cannot be trusted, so the request gate below
+    # blocks application routes. Keeping the process alive lets the deployment
+    # report the missing variable instead of failing with an opaque 500.
+    secret_key = secrets.token_hex(32)
+    _record_missing("FLASK_SECRET_KEY", "required to sign session cookies")
+
+# Missing session key is fatal for every route (cookies cannot be trusted).
+FATAL_CONFIG_MISSING = ["FLASK_SECRET_KEY"] if "FLASK_SECRET_KEY" in CONFIG_MISSING else []
 
 app.secret_key = secret_key
+COOKIE_SECURE = IS_PRODUCTION or env_value("COOKIE_SECURE").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    SESSION_COOKIE_SECURE=COOKIE_SECURE,
     SESSION_COOKIE_NAME="consistency_session",
     SESSION_COOKIE_PATH="/",
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
@@ -76,37 +111,49 @@ elif os.environ.get("OAUTHLIB_INSECURE_TRANSPORT") == "1":
     os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
 # Supabase Initialization (server-side only; the key is never sent to the browser)
-SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip()
+SUPABASE_URL = env_value("SUPABASE_URL")
 # Prefer the server-side service-role/secret key for backend writes; fall back to the publishable key.
-SUPABASE_KEY = (
-    os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_KEY") or ""
-).strip()
+SUPABASE_KEY = env_value("SUPABASE_SERVICE_ROLE_KEY") or env_value("SUPABASE_KEY")
+
+if not SUPABASE_URL:
+    _record_missing("SUPABASE_URL", "Supabase project URL")
+if not SUPABASE_KEY:
+    _record_missing("SUPABASE_KEY", "Supabase API key (or set SUPABASE_SERVICE_ROLE_KEY)")
 
 supabase = None
-if not SUPABASE_URL or not SUPABASE_KEY:
-    print(
-        "Supabase is not configured: SUPABASE_URL / SUPABASE_KEY environment variables are missing.",
-        flush=True,
-    )
-else:
+if SUPABASE_URL and SUPABASE_KEY:
     try:
         supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
     except Exception as e:
-        supabase = None
-        print(f"Failed to initialize Supabase: {e}", flush=True)
+        print(
+            f"Supabase client initialization failed: {type(e).__name__}: {e}",
+            flush=True,
+        )
 
 # OAuth Initialization
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
-GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")
+GOOGLE_CLIENT_ID = env_value("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = env_value("GOOGLE_CLIENT_SECRET")
+GOOGLE_OAUTH_READY = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+if not GOOGLE_OAUTH_READY:
+    print(
+        "CONFIG ERROR: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set - "
+        "Google sign-in is disabled (email/password still works).",
+        flush=True,
+    )
 
 oauth = OAuth(app)
 google = oauth.register(
     name="google",
-    client_id=GOOGLE_CLIENT_ID,
-    client_secret=GOOGLE_CLIENT_SECRET,
+    client_id=GOOGLE_CLIENT_ID or None,
+    client_secret=GOOGLE_CLIENT_SECRET or None,
     server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
     client_kwargs={"scope": "openid email profile"},
 )
+
+# APP_READY reflects "no configuration problems at all". A missing session key
+# blocks every route; a missing database only makes the data/auth APIs return
+# an explicit 503 while the public pages still render.
+APP_READY = not CONFIG_MISSING
 
 # Sessions created before this version (including old guest sessions) are rejected.
 SESSION_VERSION = 2
@@ -215,6 +262,38 @@ def google_redirect_uri():
 
 
 @app.before_request
+def require_configuration():
+    """Block the app with a clear message when a fatal variable is missing."""
+    if not FATAL_CONFIG_MISSING:
+        return None
+    if (
+        request.path == "/api/health"
+        or request.path.startswith("/static/")
+        or request.path.startswith("/css/")
+    ):
+        return None
+    if request.path.startswith("/api/"):
+        return (
+            jsonify(
+                {
+                    "error": "Server configuration is incomplete. Check /api/health for details.",
+                    "missing": list(CONFIG_MISSING),
+                }
+            ),
+            503,
+        )
+    return (
+        render_template(
+            "server_error.html",
+            title="Server configuration required",
+            message="This deployment is not fully configured yet.",
+            issues=list(CONFIG_MISSING),
+        ),
+        503,
+    )
+
+
+@app.before_request
 def verify_same_origin():
     """Reject cross-site state-changing API calls (defence in depth for CSRF)."""
     if request.method in ("GET", "HEAD", "OPTIONS") or not request.path.startswith("/api/"):
@@ -251,6 +330,58 @@ def set_security_headers(response):
     return response
 
 
+@app.errorhandler(404)
+def not_found(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Not found."}), 404
+    return (
+        render_template(
+            "server_error.html",
+            title="Page not found",
+            message="The page you requested does not exist.",
+            issues=[],
+        ),
+        404,
+    )
+
+
+@app.errorhandler(413)
+def payload_too_large(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Request body is too large."}), 413
+    return (
+        render_template(
+            "server_error.html",
+            title="Request too large",
+            message="The request is too large to process.",
+            issues=[],
+        ),
+        413,
+    )
+
+
+@app.errorhandler(500)
+def unhandled_error(err):
+    original = getattr(err, "original_exception", None) or err
+    # Log the type and message only: never headers, cookies or credentials.
+    print(
+        f"UNHANDLED ERROR {request.method} {request.path}: "
+        f"{type(original).__name__}: {original}",
+        flush=True,
+    )
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Internal server error. Please try again."}), 500
+    return (
+        render_template(
+            "server_error.html",
+            title="Something went wrong",
+            message="An unexpected error occurred. Please try again.",
+            issues=[],
+        ),
+        500,
+    )
+
+
 @app.route("/")
 def index():
     if get_current_user():
@@ -270,19 +401,28 @@ def health():
     payload = {
         "status": "ok",
         "database": "not-configured",
-        "google_oauth": "configured"
-        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
-        else "not-configured",
+        "session": "configured",
+        "google_oauth": "configured" if GOOGLE_OAUTH_READY else "not-configured",
     }
-    if supabase:
-        try:
-            supabase.table("users").select("id").limit(1).execute()
-            payload["database"] = "ok"
-        except Exception as e:
-            print(f"Health check database error: {e}", flush=True)
-            payload["database"] = "unreachable"
-            payload["status"] = "degraded"
-            return jsonify(payload), 503
+    if CONFIG_MISSING:
+        payload["status"] = "misconfigured"
+        payload["missing"] = list(CONFIG_MISSING)
+        return jsonify(payload), 503
+    if not supabase:
+        payload["status"] = "degraded"
+        payload["database"] = "unavailable"
+        return jsonify(payload), 503
+    try:
+        supabase.table("users").select("id").limit(1).execute()
+        payload["database"] = "ok"
+    except Exception as e:
+        print(
+            f"Health check database error: {type(e).__name__}: {e}",
+            flush=True,
+        )
+        payload["database"] = "unreachable"
+        payload["status"] = "degraded"
+        return jsonify(payload), 503
     return jsonify(payload)
 
 
@@ -408,7 +548,7 @@ def login():
     if get_current_user():
         return redirect(url_for('dashboard'))
 
-    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+    if not GOOGLE_OAUTH_READY:
         return auth_error_redirect('Google sign-in is not configured. Please use email and password.')
 
     try:
@@ -420,6 +560,8 @@ def login():
 
 @app.route('/authorize')
 def authorize():
+    if not GOOGLE_OAUTH_READY:
+        return auth_error_redirect('Google sign-in is not configured. Please use email and password.')
     try:
         # Authlib validates the OAuth state and the ID token (issuer, audience, nonce).
         token = oauth.google.authorize_access_token()
