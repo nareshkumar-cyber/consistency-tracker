@@ -92,10 +92,10 @@ document.addEventListener("DOMContentLoaded", () => {
             window.applyTheme(t);
         });
     }
-    // Global theme toggle button listener
+    // Global theme toggle button listener (skip buttons with inline onclick to avoid double-toggling)
     document.addEventListener("click", (e) => {
         const btn = e.target.closest(".theme-toggle-btn, #theme-toggle-hero, .theme-toggle-topbar-pill");
-        if (btn) {
+        if (btn && !btn.hasAttribute("onclick")) {
             e.preventDefault();
             window.toggleTheme();
         }
@@ -151,6 +151,11 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         window.particlesJS("particles-js", particlesConfig);
     }
+    // ──────────────────────────────────────────────
+    //  Mobile Navigation Drawers
+    // ──────────────────────────────────────────────
+    initMobileSidebar();
+    initLandingMobileNav();
     // ──────────────────────────────────────────────
     //  3D Lanyard Card Physics Engine
     // ──────────────────────────────────────────────
@@ -385,6 +390,72 @@ function initGooeyNav() {
         items[0].classList.add("active");
         updateEffectPosition(items[0]);
     }
+    window.addEventListener("resize", () => {
+        const activeItem = navUl.querySelector("li.active") ?? items[0];
+        if (activeItem)
+            updateEffectPosition(activeItem);
+    });
+}
+// ────────────────────────────────────────────────
+//  Responsive Mobile Sidebar Drawer & Landing Nav
+// ────────────────────────────────────────────────
+/** Controls the slide-over sidebar drawer on tablet/mobile viewports (<= 1024px). */
+function initMobileSidebar() {
+    const sidebar = document.getElementById("app-sidebar");
+    const openBtn = document.getElementById("mobile-menu-toggle");
+    const closeBtn = document.getElementById("sidebar-close-btn");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (!sidebar || !openBtn)
+        return;
+    const setDrawerOpen = (open) => {
+        sidebar.classList.toggle("is-open", open);
+        backdrop?.classList.toggle("is-open", open);
+        openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        document.body.classList.toggle("sidebar-drawer-open", open);
+    };
+    openBtn.addEventListener("click", () => {
+        setDrawerOpen(!sidebar.classList.contains("is-open"));
+    });
+    closeBtn?.addEventListener("click", () => setDrawerOpen(false));
+    backdrop?.addEventListener("click", () => setDrawerOpen(false));
+    sidebar.querySelectorAll(".nav-item").forEach((item) => {
+        item.addEventListener("click", () => {
+            if (window.innerWidth <= 1024)
+                setDrawerOpen(false);
+        });
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && sidebar.classList.contains("is-open")) {
+            setDrawerOpen(false);
+        }
+    });
+    window.addEventListener("resize", () => {
+        if (window.innerWidth > 1024 && sidebar.classList.contains("is-open")) {
+            setDrawerOpen(false);
+        }
+    });
+}
+/** Controls the landing page mobile navigation menu (<= 992px). */
+function initLandingMobileNav() {
+    const toggleBtn = document.getElementById("landing-menu-toggle");
+    const mobileMenu = document.getElementById("landing-mobile-menu");
+    if (!toggleBtn || !mobileMenu)
+        return;
+    const setOpen = (open) => {
+        mobileMenu.classList.toggle("is-open", open);
+        toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    toggleBtn.addEventListener("click", () => {
+        setOpen(!mobileMenu.classList.contains("is-open"));
+    });
+    mobileMenu.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => setOpen(false));
+    });
+    window.addEventListener("resize", () => {
+        if (window.innerWidth > 992 && mobileMenu.classList.contains("is-open")) {
+            setOpen(false);
+        }
+    });
 }
 // ────────────────────────────────────────────────
 //  Scroll Reveal

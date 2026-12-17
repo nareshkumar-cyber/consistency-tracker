@@ -1,4 +1,25 @@
-<aside class="sidebar glass-panel">
+<header class="mobile-nav-bar glass-panel no-print">
+    <div class="mobile-nav-brand">
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <a href="/dashboard" class="mobile-brand-link">
+            <i class="fa-solid fa-bolt-lightning text-gradient"></i>
+            <span>Consistency<span class="text-gradient">.ai</span></span>
+        </a>
+    </div>
+    <div class="mobile-nav-actions">
+        <button type="button" class="mobile-theme-btn theme-toggle-btn" title="Toggle Theme" aria-label="Toggle Theme">
+            <i class="fa-solid fa-moon text-gold"></i>
+        </button>
+        <a href="{{ url_for('logout') }}" class="mobile-logout-btn" title="Logout" aria-label="Logout">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </a>
+    </div>
+</header>
+<div class="sidebar-backdrop no-print" id="sidebar-backdrop"></div>
+
+<aside class="sidebar glass-panel no-print" id="app-sidebar">
     <div class="sidebar-brand">
         <div class="brand-icon-box">
             <i class="fa-solid fa-bolt-lightning text-gradient"></i>
@@ -7,6 +28,9 @@
             <h2>Consistency<span class="text-gradient">.ai</span></h2>
             <span class="badge-pro">PRO OS</span>
         </div>
+        <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close navigation menu">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
     </div>
     
     <div class="user-card-pill">

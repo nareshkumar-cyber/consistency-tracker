@@ -3,13 +3,13 @@
 {% block title %}{{ habit.name }} - Details | Consistency Tracker{% endblock %}
 
 {% block content %}
-<div style="min-height: 100vh; display: flex; flex-direction: column; padding: 4rem 2rem;">
+<div class="habit-detail-page">
     <!-- Back & Delete Bar -->
-    <div style="max-width: 900px; margin: 0 auto; width: 100%; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+    <div class="habit-detail-topbar">
         <a href="{{ url_for('dashboard') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-weight: 500; font-size: 1rem; transition: color 0.3s;">
             <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
         </a>
-        <div style="display: flex; gap: 10px; align-items: center;">
+        <div class="habit-detail-actions">
             <button class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
                 <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
                 <span id="theme-text-hero">Dark Golden Mode</span>
@@ -22,14 +22,14 @@
     </div>
 
     <!-- Main Content Header -->
-    <div style="max-width: 900px; margin: 0 auto; width: 100%; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 2rem; margin-bottom: 3rem; animation: slideUp 0.6s ease-out;">
-        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+    <div class="habit-detail-header">
+        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
             {% if habit.schedule_time and habit.schedule_time != 'Anytime' %}
             <span class="schedule-badge" style="margin: 0;">{{ habit.schedule_time }}</span>
             {% endif %}
             <span style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px;">Work Details</span>
         </div>
-        <h1 style="font-size: 4rem; font-weight: 800; letter-spacing: -2px; margin: 0; background: linear-gradient(90deg, var(--text-main), var(--text-muted)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        <h1 class="habit-detail-title">
             {{ habit.name }}
         </h1>
         
@@ -47,7 +47,7 @@
     </div>
 
     <!-- Stats Grid -->
-    <div style="max-width: 900px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem; margin-bottom: 4rem; animation: slideUp 0.8s ease-out;">
+    <div class="habit-detail-stats">
         <div style="background: var(--card-bg); padding: 2rem; border-radius: 16px; border: 1px solid var(--glass-border); transition: transform 0.3s;">
             <p style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem;">Days Logged</p>
             <h2 style="font-size: 2.5rem; color: var(--secondary); margin: 0;">{{ habit.total_completions }}</h2>
@@ -67,7 +67,7 @@
     </div>
 
     <!-- Smart Guidance -->
-    <div style="max-width: 900px; margin: 0 auto; width: 100%; background: rgba(37, 99, 235, 0.05); padding: 3rem; border-radius: 20px; border-left: 4px solid var(--primary); animation: slideUp 1s ease-out;">
+    <div class="habit-detail-guidance">
         <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
             <i class="fa-solid fa-bolt text-gold" style="font-size: 1.5rem;"></i>
             <h3 style="font-size: 1.5rem; color: var(--primary); margin: 0; text-transform: uppercase; letter-spacing: 1px;">Smart Guidance</h3>
@@ -91,6 +91,89 @@ document.getElementById('delete-detail-btn')?.addEventListener('click', async ()
 </script>
 
 <style>
+    .habit-detail-page {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        padding: 4rem 2rem;
+        width: 100%;
+    }
+    .habit-detail-topbar {
+        max-width: 900px;
+        margin: 0 auto 2rem;
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .habit-detail-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    .habit-detail-header {
+        max-width: 900px;
+        margin: 0 auto 3rem;
+        width: 100%;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        padding-bottom: 2rem;
+        animation: slideUp 0.6s ease-out;
+    }
+    .habit-detail-title {
+        font-size: clamp(2rem, 6vw, 4rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin: 0;
+        word-break: break-word;
+        background: linear-gradient(90deg, var(--text-main), var(--text-muted));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .habit-detail-stats {
+        max-width: 900px;
+        margin: 0 auto 4rem;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+        gap: 2rem;
+        animation: slideUp 0.8s ease-out;
+    }
+    .habit-detail-guidance {
+        max-width: 900px;
+        margin: 0 auto;
+        width: 100%;
+        background: rgba(37, 99, 235, 0.05);
+        padding: 3rem;
+        border-radius: 20px;
+        border-left: 4px solid var(--primary);
+        animation: slideUp 1s ease-out;
+    }
+    @media (max-width: 640px) {
+        .habit-detail-page {
+            padding: 1.5rem 1rem 3rem;
+        }
+        .habit-detail-header {
+            margin-bottom: 1.75rem;
+            padding-bottom: 1.5rem;
+        }
+        .habit-detail-stats {
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .habit-detail-stats > div {
+            padding: 1.35rem !important;
+        }
+        .habit-detail-stats h2 {
+            font-size: 1.85rem !important;
+        }
+        .habit-detail-guidance {
+            padding: 1.5rem 1.25rem;
+        }
+    }
     @keyframes slideUp {
         from { opacity: 0; transform: translateY(40px); }
         to { opacity: 1; transform: translateY(0); }

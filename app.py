@@ -110,14 +110,20 @@ if IS_PRODUCTION:
 elif os.environ.get("OAUTHLIB_INSECURE_TRANSPORT") == "1":
     os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
+def _is_configured(value):
+    return bool(value) and not value.startswith("YOUR_")
+
+
 # Supabase Initialization (server-side only; the key is never sent to the browser)
 SUPABASE_URL = env_value("SUPABASE_URL")
 # Prefer the server-side service-role/secret key for backend writes; fall back to the publishable key.
 SUPABASE_KEY = env_value("SUPABASE_SERVICE_ROLE_KEY") or env_value("SUPABASE_KEY")
 
-if not SUPABASE_URL:
+if not _is_configured(SUPABASE_URL):
+    SUPABASE_URL = ""
     _record_missing("SUPABASE_URL", "Supabase project URL")
-if not SUPABASE_KEY:
+if not _is_configured(SUPABASE_KEY):
+    SUPABASE_KEY = ""
     _record_missing("SUPABASE_KEY", "Supabase API key (or set SUPABASE_SERVICE_ROLE_KEY)")
 
 supabase = None
@@ -133,7 +139,7 @@ if SUPABASE_URL and SUPABASE_KEY:
 # OAuth Initialization
 GOOGLE_CLIENT_ID = env_value("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = env_value("GOOGLE_CLIENT_SECRET")
-GOOGLE_OAUTH_READY = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+GOOGLE_OAUTH_READY = _is_configured(GOOGLE_CLIENT_ID) and _is_configured(GOOGLE_CLIENT_SECRET)
 if not GOOGLE_OAUTH_READY:
     print(
         "CONFIG ERROR: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set - "
@@ -186,6 +192,58 @@ def auth_error_redirect(message):
 
 def db_unavailable_message():
     return "Authentication service is temporarily unavailable. Please try again later."
+
+
+def classify_auth_db_error(exc, default_message):
+    """Map Supabase network/schema errors to actionable 503 messages without leaking secrets."""
+    parts = []
+    seen = set()
+    cur = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        parts.append(type(cur).__name__.lower())
+        parts.append(str(cur).lower())
+        cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+    combined = " ".join(parts)
+
+    if any(
+        token in combined
+        for token in (
+            "getaddrinfo",
+            "connecterror",
+            "connectionerror",
+            "timeout",
+            "timed out",
+            "name or service not known",
+            "nodename nor servname",
+            "failed to establish a new connection",
+            "network is unreachable",
+            "temporary failure in name resolution",
+        )
+    ):
+        return (
+            503,
+            "Database is unreachable right now. Verify SUPABASE_URL in .env and your internet connection.",
+        )
+
+    if any(
+        token in combined
+        for token in (
+            "does not exist",
+            "pgrst204",
+            "pgrst205",
+            "42p01",
+            "42703",
+            "row-level security",
+            "permission denied",
+        )
+    ):
+        return (
+            503,
+            "Database schema or permissions are incomplete. Run schema.sql in Supabase.",
+        )
+
+    return 500, default_message
 
 
 def clean_text(value, max_length=200):
@@ -482,12 +540,15 @@ def api_register():
             return jsonify({"error": "Could not create your account. Please try again."}), 500
     except Exception as e:
         message = str(e).lower()
-        print(f"Supabase register error: {e}", flush=True)
+        print(f"Supabase register error: {type(e).__name__}: {e}", flush=True)
         if "duplicate" in message or "unique" in message:
             return jsonify(
                 {"error": "An account with this email already exists. Please sign in."}
             ), 409
-        return jsonify({"error": "Could not create your account. Please try again."}), 500
+        status_code, err_msg = classify_auth_db_error(
+            e, "Could not create your account. Please try again."
+        )
+        return jsonify({"error": err_msg}), status_code
 
     user = start_session(created.data[0])
     throttle_clear(throttle_bucket)
@@ -520,8 +581,11 @@ def api_login():
             .execute()
         )
     except Exception as e:
-        print(f"Supabase login error: {e}", flush=True)
-        return jsonify({"error": "Could not sign you in. Please try again."}), 500
+        print(f"Supabase login error: {type(e).__name__}: {e}", flush=True)
+        status_code, err_msg = classify_auth_db_error(
+            e, "Could not sign you in. Please try again."
+        )
+        return jsonify({"error": err_msg}), status_code
 
     if not res.data:
         return jsonify({"error": "Invalid email or password."}), 401
@@ -595,7 +659,7 @@ def authorize():
     google_name = clean_text(user_info.get('name'), 80) or email.split('@')[0]
 
     try:
-        res = supabase.table('users').select('id,email,name,password_hash').eq('email', email).execute()
+        res = supabase.table('users').select('id,email,name').eq('email', email).execute()
         if res.data:
             user_record = res.data[0]
         else:
@@ -604,8 +668,11 @@ def authorize():
                 return auth_error_redirect('Could not create your account. Please try again.')
             user_record = created.data[0]
     except Exception as db_err:
-        print(f"Database error during Google sign-in: {db_err}", flush=True)
-        return auth_error_redirect('Could not sign you in. Please try again.')
+        print(f"Database error during Google sign-in: {type(db_err).__name__}: {db_err}", flush=True)
+        _, err_msg = classify_auth_db_error(
+            db_err, "Could not sign you in. Please try again."
+        )
+        return auth_error_redirect(err_msg)
 
     start_session(user_record)
     return redirect(url_for('dashboard'))

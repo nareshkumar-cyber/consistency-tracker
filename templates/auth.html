@@ -6,23 +6,22 @@
 <div class="auth-container">
     <div class="auth-card glass-panel" style="position: relative;">
         <!-- Top Theme Switcher -->
-        <div style="position: absolute; top: 1.2rem; right: 1.2rem;">
-            <button type="button" class="btn-corporate-outline theme-toggle-btn" onclick="window.toggleTheme()" style="padding: 6px 12px; font-size: 0.8rem; border-radius: 20px; cursor: pointer;" title="Toggle Light / Dark Golden Theme">
+        <div class="auth-theme-wrap">
+            <button type="button" class="btn-corporate-outline theme-toggle-btn" onclick="window.toggleTheme()" style="padding: 5px 10px; font-size: 0.74rem; border-radius: 16px; cursor: pointer;" title="Toggle Light / Dark Golden Theme">
                 <i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i> <span id="theme-text-hero">Dark Golden Mode</span>
             </button>
-
         </div>
 
         <!-- Brand Header -->
         <div class="auth-brand">
             <a href="/" class="auth-logo">
-                <i class="fa-solid fa-layer-group text-gradient"></i> ConsistencyTracker
+                <i class="fa-solid fa-layer-group text-gradient anim-float-slow"></i> ConsistencyTracker
             </a>
             <p class="auth-subtitle">Build daily habits & track your peak productivity</p>
         </div>
 
         <!-- Auth Tabs (Sign In / Sign Up) -->
-        <div class="auth-tabs">
+        <div class="auth-tabs animate-card delay-1">
             <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">
                 <i class="fa-solid fa-right-to-bracket"></i> Sign In
             </button>
@@ -37,13 +36,13 @@
         </div>
 
         <!-- SIGN IN FORM -->
-        <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
-            <div class="form-group">
+        <form id="login-form" class="auth-form animate-card delay-2" onsubmit="handleLogin(event)">
+            <div class="form-group animate-card delay-2">
                 <label for="login-email"><i class="fa-regular fa-envelope"></i> Email Address</label>
                 <input type="email" id="login-email" class="auth-input" placeholder="you@example.com" required autocomplete="email">
             </div>
 
-            <div class="form-group">
+            <div class="form-group animate-card delay-3">
                 <label for="login-password"><i class="fa-solid fa-lock"></i> Password</label>
                 <div class="input-password-wrap">
                     <input type="password" id="login-password" class="auth-input" placeholder="••••••••" required autocomplete="current-password">
@@ -53,7 +52,7 @@
                 </div>
             </div>
 
-            <button type="submit" id="login-btn" class="btn-corporate btn-block btn-large">
+            <button type="submit" id="login-btn" class="btn-corporate btn-block btn-large anim-shimmer scale-bounce-hover">
                 <span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right"></i>
             </button>
         </form>
@@ -86,12 +85,12 @@
         </form>
 
         <!-- DIVIDER -->
-        <div class="auth-divider">
+        <div class="auth-divider animate-card delay-4">
             <span>OR CONTINUE WITH</span>
         </div>
 
         <!-- SOCIAL LOGIN -->
-        <div class="auth-social-row">
+        <div class="auth-social-row animate-card delay-5">
             <a href="/login" class="social-btn google-btn" id="google-btn">
                 <svg width="18" height="18" viewBox="0 0 18 18">
                     <path fill="#4285F4" d="M17.64 9.2c0-.74-.06-1.28-.19-1.84H9v3.34h4.96c-.1.83-.64 2.08-1.84 2.92l2.84 2.2c1.7-1.57 2.68-3.88 2.68-6.62z"/>
@@ -108,7 +107,7 @@
             Every account is verified. There is no guest or demo login.
         </p>
 
-        <div class="auth-footer-text">
+        <div class="auth-footer-text animate-card delay-6">
             Protected by 256-bit SSL encryption &bull; <a href="/">Back to Home</a>
         </div>
 
@@ -151,6 +150,7 @@ function togglePassword(inputId, btn) {
 
 function showAlert(msg) {
     const alertBox = document.getElementById('auth-alert');
+    alertBox.classList.remove('auth-alert-success');
     document.getElementById('auth-alert-msg').textContent = msg;
     alertBox.style.display = 'flex';
     alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -476,10 +476,21 @@ async function handleRegister(e) {
     color: var(--text-muted, #94a3b8);
     text-align: center;
 }
+.auth-theme-wrap {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+}
 .auth-note i { color: var(--green, #10b981); }
 @media (max-width: 480px) {
     .auth-container { padding: 1rem 0.75rem; }
-    .auth-card { padding: 1.75rem 1.25rem; border-radius: 18px; }
+    .auth-card { padding: 1.5rem 1.15rem; border-radius: 18px; }
+    .auth-theme-wrap {
+        position: static;
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 0.85rem;
+    }
     .auth-logo { font-size: 1.35rem; }
     .auth-tab { padding: 9px 6px; font-size: 0.8rem; }
     .auth-input { padding: 11px 14px; font-size: 16px; }
@@ -489,5 +500,43 @@ async function handleRegister(e) {
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ==== Login ID (Email) — Distinct Gold-Styled Input ==== */
+#login-email {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-glass);
+    border-left: 5px solid var(--primary);
+    border-radius: 12px;
+    padding: 14px 16px 14px 24px;
+    color: var(--text-main);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    box-sizing: border-box;
+}
+#login-email::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+    font-weight: 500;
+}
+#login-email:focus {
+    border-color: var(--primary-hover);
+    border-left-color: var(--primary-hover);
+    background: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.14), 0 0 26px rgba(245, 158, 11, 0.32);
+    outline: none;
+    transform: translateY(-2px);
+}
+
+/* Label & icon glow when the login ID field is focused */
+.form-group:focus-within label {
+    color: var(--primary-hover);
+}
+.form-group:focus-within label i {
+    color: var(--primary-hover);
+}
+
+/* Extra reveal delay for footer */
+.delay-6 { animation-delay: 0.3s; }
 </style>
 {% endblock %}

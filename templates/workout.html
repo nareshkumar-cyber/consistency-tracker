@@ -13,7 +13,7 @@
       <i class="fa-solid fa-dumbbell text-red"></i>
       <span>{{ habit.name | capitalize }} Tracker</span>
     </div>
-    <div style="display:flex; gap:10px; align-items:center;">
+    <div class="workout-topbar-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
       <button class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
         <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
         <span id="theme-text-hero">Dark Golden Mode</span>
@@ -366,7 +366,21 @@ document.addEventListener('DOMContentLoaded', updateRing);
 .history-check i { font-size: 1rem; }
 .history-empty { text-align: center; padding: 3rem; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 600px) { .workout-day-title { font-size: 1.8rem; } .workout-hero { flex-direction: column; text-align: center; } .exercise-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .workout-page { padding: 1.25rem 0.9rem 3rem; gap: 1.5rem; }
+  .workout-section { padding: 1.25rem 1rem; border-radius: 16px; }
+  .workout-hero { padding: 1.5rem 1.25rem; gap: 1.25rem; flex-direction: column; text-align: center; }
+  .workout-day-title { font-size: 1.8rem; }
+  .workout-day-tag { justify-content: center; flex-wrap: wrap; }
+  .exercise-grid { grid-template-columns: 1fr; }
+  .sched-modal-card { margin: 16px; padding: 1.5rem 1.25rem; max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .sched-form-row { grid-template-columns: 1fr; }
+  #workout-toast { right: 12px !important; left: 12px !important; bottom: 16px !important; justify-content: center; }
+}
+@media (max-width: 480px) {
+  .week-plan-grid { grid-template-columns: repeat(2, 1fr); }
+  .workout-topbar-title { font-size: 1.1rem; }
+}
 /* Add Schedule Button */
 .add-schedule-btn { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(79,70,229,0.2)); border: 1px solid rgba(124,58,237,0.4); color: var(--purple); padding: 8px 18px; border-radius: 20px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.22s cubic-bezier(0.16,1,0.3,1); }
 .add-schedule-btn:hover { background: linear-gradient(135deg, rgba(124,58,237,0.35), rgba(79,70,229,0.35)); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(124,58,237,0.25); }

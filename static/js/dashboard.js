@@ -215,7 +215,7 @@ function initAiHabitGenerator() {
             }
             finally {
                 triggerAiGenBtn.disabled = false;
-                triggerAiGenBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Habits with AI';
+                triggerAiGenBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Habit with AI';
             }
         });
     }

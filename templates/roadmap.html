@@ -2,11 +2,11 @@
 {% block title %}Generate Roadmap - Consistency Tracker{% endblock %}
 
 {% block content %}
-<div class="layout-wrapper">
+<div class="dashboard-layout">
     {% include 'sidebar.html' %}
 
-    <main class="main-content">
-        <div class="top-nav glass" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+    <main class="dashboard-main">
+        <div class="top-nav roadmap-top-nav glass" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.25rem 1.5rem; border-radius: 18px;">
             <div>
                 <h1 style="margin: 0;">AI Learning Roadmap <i class="fa-solid fa-wand-magic-sparkles text-primary"></i></h1>
                 <p style="color: var(--text-muted); margin: 0; font-size: 0.9rem;">Generate a structured path to mastery</p>
@@ -16,7 +16,7 @@
             </div>
         </div>
 
-        <div class="glass animate-up" style="max-width: 700px; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px;">
+        <div class="glass animate-up roadmap-card" style="max-width: 700px; width: 100%; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px;">
             <!-- Background Decoration -->
             <div style="position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; background: linear-gradient(135deg, var(--primary), var(--secondary)); filter: blur(50px); opacity: 0.3; border-radius: 50%; pointer-events: none;"></div>
             <div style="position: absolute; bottom: -50px; left: -50px; width: 150px; height: 150px; background: linear-gradient(135deg, var(--secondary), var(--purple)); filter: blur(50px); opacity: 0.3; border-radius: 50%; pointer-events: none;"></div>
@@ -56,8 +56,8 @@
         </div>
         
         <!-- Preview Section -->
-        <div id="preview-section" class="animate-up delay-1" style="display: none; margin-top: 3rem; max-width: 800px; margin-left: auto; margin-right: auto;">
-            <div class="glass" style="padding: 2.5rem; border-radius: 24px; position: relative;">
+        <div id="preview-section" class="animate-up delay-1" style="display: none; margin-top: 2rem; width: 100%; max-width: 800px; margin-left: auto; margin-right: auto;">
+            <div class="glass roadmap-preview-card" style="padding: 2.5rem; border-radius: 24px; position: relative;">
                 <div style="text-align: center; margin-bottom: 2rem;">
                     <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--green); padding: 0.5rem 1rem; font-size: 0.9rem; margin-bottom: 1rem; display: inline-block;">Roadmap Ready</span>
                     <h2 id="preview-title" style="font-size: 2.2rem; margin: 0;"></h2>
@@ -130,6 +130,23 @@
         border-radius: 50%;
         background: var(--primary);
         box-shadow: 0 0 10px var(--primary);
+    }
+    @media (max-width: 640px) {
+        .roadmap-top-nav {
+            padding: 1rem 1.1rem !important;
+        }
+        .roadmap-top-nav h1 {
+            font-size: 1.35rem;
+        }
+        .roadmap-card,
+        .roadmap-preview-card {
+            padding: 1.5rem 1.1rem !important;
+            border-radius: 18px !important;
+        }
+        .roadmap-card h2,
+        #preview-title {
+            font-size: 1.5rem !important;
+        }
     }
 </style>
 

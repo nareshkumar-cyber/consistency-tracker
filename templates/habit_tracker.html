@@ -12,7 +12,7 @@
       </span>
       <h1 class="ht-title">{{ habit.name | title }}</h1>
     </div>
-    <div class="ht-meta-pills" style="display:flex; gap:10px; align-items:center;">
+    <div class="ht-meta-pills" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center;">
       <button class="theme-toggle-btn theme-toggle-topbar-pill" onclick="window.toggleTheme()" title="Toggle Light / Dark Golden Theme">
         <div class="theme-pill-icon"><i class="fa-solid fa-moon text-gold" id="theme-icon-hero"></i></div>
         <span id="theme-text-hero">Dark Golden Mode</span>
@@ -229,7 +229,7 @@ document.addEventListener('DOMContentLoaded', updateRing);
 .ht-progress-ring small{font-size:0.65rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
 .ht-section{background:var(--bg-card);border:1px solid var(--border-glass);border-radius:20px;padding:2rem;animation:htFadeUp 0.4s ease-out;}
 .ht-section-label{font-size:0.9rem;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin:0 0 1.5rem;display:flex;align-items:center;gap:10px;}
-.ht-checklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:1.2rem;}
+.ht-checklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px;margin-bottom:1.2rem;}
 .ht-check-card{display:flex;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-glass);cursor:pointer;transition:all 0.2s cubic-bezier(0.16,1,0.3,1);user-select:none;}
 .ht-check-card input{display:none;}
 .ht-check-card:hover{border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.05);transform:translateY(-1px);}
@@ -281,6 +281,17 @@ document.addEventListener('DOMContentLoaded', updateRing);
 .ht-empty{text-align:center;padding:3rem;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:1rem;font-size:0.95rem;}
 .ht-empty i{font-size:2.5rem;}
 @keyframes htFadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
-@media(max-width:600px){.ht-hero{flex-direction:column;text-align:center;}.ht-hero-topic{font-size:1.6rem;}.ht-topbar{gap:0.5rem;}}
+@media(max-width:600px){
+  .ht-page{padding:1.25rem 0.9rem 3rem;gap:1.5rem;}
+  .ht-hero{flex-direction:column;text-align:center;padding:1.5rem 1.25rem;gap:1.25rem;}
+  .ht-day-label,.ht-subtopics-row{justify-content:center;flex-wrap:wrap;}
+  .ht-hero-topic{font-size:1.6rem;}
+  .ht-section{padding:1.25rem 1rem;border-radius:16px;}
+  .ht-topbar{gap:0.75rem;justify-content:center;}
+  #ht-toast{right:12px!important;left:12px!important;bottom:16px!important;justify-content:center;}
+}
+@media(max-width:480px){
+  .ht-curriculum-grid{grid-template-columns:repeat(2,1fr);}
+}
 </style>
 {% endblock %}

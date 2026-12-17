@@ -366,6 +366,54 @@ class AuthFlowTests(unittest.TestCase):
         self.assertIn("error=", res.headers["Location"])
         self.assertEqual(len(self.db.tables["users"]), 0)
 
+    def test_login_and_google_report_unreachable_database_clearly(self):
+        class FailingQuery:
+            def select(self, *args, **kwargs):
+                return self
+
+            def eq(self, *args, **kwargs):
+                return self
+
+            def execute(self):
+                raise Exception("[Errno 11001] getaddrinfo failed")
+
+        class FailingDB:
+            def table(self, _name):
+                return FailingQuery()
+
+        from unittest.mock import patch
+
+        app_module.supabase = FailingDB()
+        res = self._login("existing@example.com", "Password123")
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("unreachable", res.get_json()["error"].lower())
+
+        info = {"email": "oauth@example.com", "email_verified": True, "name": "OAuth User"}
+        with patch.object(app_module.oauth.google, "authorize_access_token", return_value={"userinfo": info}):
+            oauth_res = self.client.get("/authorize")
+        self.assertEqual(oauth_res.status_code, 302)
+        self.assertIn("unreachable", oauth_res.headers["Location"].lower())
+
+    def test_login_reports_schema_errors_clearly(self):
+        class SchemaErrorQuery:
+            def select(self, *args, **kwargs):
+                return self
+
+            def eq(self, *args, **kwargs):
+                return self
+
+            def execute(self):
+                raise Exception("column users.password_hash does not exist")
+
+        class SchemaErrorDB:
+            def table(self, _name):
+                return SchemaErrorQuery()
+
+        app_module.supabase = SchemaErrorDB()
+        res = self._login("existing@example.com", "Password123")
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("schema.sql", res.get_json()["error"].lower())
+
     # --- habits / data layer -------------------------------------------
     def _login_existing(self):
         user = self._insert_user()

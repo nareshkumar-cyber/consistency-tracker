@@ -5,9 +5,9 @@
 <div class="dashboard-layout">
     {% include 'sidebar.html' %}
 
-    <main class="dashboard-main" style="padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%;">
+    <main class="dashboard-main study-page-main">
         <!-- Top Navigation Header -->
-        <div class="top-nav glass" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem; border-radius: 16px; flex-wrap: wrap; gap: 1rem;">
+        <div class="top-nav study-top-nav glass" style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem; border-radius: 16px; flex-wrap: wrap; gap: 1rem;">
             <div>
                 <h1 style="margin: 0; font-size: 1.8rem; display: flex; align-items: center; gap: 10px;">
                     <i class="fa-solid fa-graduation-cap text-gradient"></i> Study Room & Course Tracker
@@ -94,7 +94,7 @@
             {% if roadmap %}
             <!-- Existing Active Roadmap View -->
             <div class="study-layout glass" style="border-radius: 20px; overflow: hidden; border: 1px solid var(--glass-border); margin-bottom: 2rem;">
-                <div style="display: grid; grid-template-columns: 280px 1fr; min-height: 600px;">
+                <div class="study-roadmap-grid">
                     <aside class="curriculum-sidebar" style="background: rgba(0,0,0,0.2); border-right: 1px solid var(--glass-border); padding: 1.8rem 1.2rem; display: flex; flex-direction: column;">
                         <h3 class="sidebar-title" style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1.2rem;">AI ROADMAP CURRICULUM</h3>
                         <nav class="module-list" style="display: flex; flex-direction: column; gap: 0.5rem;">
@@ -155,7 +155,7 @@
             </div>
             {% else %}
             <!-- AI Generator Form -->
-            <div class="glass animate-up" style="max-width: 750px; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px; border: 1px solid var(--glass-border);">
+            <div class="glass animate-up study-gen-card" style="max-width: 750px; margin: 0 auto; padding: 3rem; text-align: center; position: relative; overflow: hidden; border-radius: 24px; border: 1px solid var(--glass-border);">
                 <i class="fa-solid fa-graduation-cap text-gradient" style="font-size: 3.5rem; margin-bottom: 1rem; display: inline-block;"></i>
                 <h2 style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--text-main);">What's your next learning goal?</h2>
                 <p style="color: var(--text-muted); margin-bottom: 2.5rem; font-size: 1.05rem;">Let our AI craft a personalized step-by-step learning journey for you.</p>
@@ -192,7 +192,7 @@
 
             <!-- Preview Section -->
             <div id="preview-section" class="animate-up" style="display: none; margin-top: 2.5rem; max-width: 800px; margin-left: auto; margin-right: auto;">
-                <div class="glass" style="padding: 2.5rem; border-radius: 24px; position: relative; border: 1px solid var(--glass-border);">
+                <div class="glass study-preview-card" style="padding: 2.5rem; border-radius: 24px; position: relative; border: 1px solid var(--glass-border);">
                     <div style="text-align: center; margin-bottom: 2rem;">
                         <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald); padding: 0.5rem 1rem; font-size: 0.9rem; margin-bottom: 1rem; display: inline-block; border-radius: 20px; font-weight: 600;">Roadmap Ready</span>
                         <h2 id="preview-title" style="font-size: 2rem; margin: 0; color: var(--text-main);"></h2>
@@ -500,6 +500,9 @@
         bottom: 28px;
         left: 50%;
         transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100vw - 24px);
+        text-align: center;
         background: var(--bg-dark);
         color: var(--text-main);
         padding: 12px 24px;
@@ -511,6 +514,96 @@
         pointer-events: none;
         transition: opacity 0.3s ease, transform 0.3s ease;
         z-index: 9999;
+    }
+
+    .study-page-main {
+        padding: 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .study-roadmap-grid {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        min-height: 600px;
+    }
+
+    .study-main {
+        min-width: 0;
+    }
+
+    @media (max-width: 900px) {
+        .study-roadmap-grid {
+            grid-template-columns: minmax(0, 1fr);
+            min-height: auto;
+        }
+        .curriculum-sidebar {
+            border-right: none !important;
+            border-bottom: 1px solid var(--glass-border);
+            padding: 1.25rem !important;
+        }
+        .study-main {
+            padding: 1.4rem 1.2rem !important;
+        }
+        .study-main .study-header h1 {
+            font-size: 1.6rem !important;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .study-page-main {
+            padding: 14px 12px 28px;
+        }
+        .study-top-nav {
+            padding: 1.1rem !important;
+        }
+        .study-top-nav h1 {
+            font-size: 1.3rem !important;
+        }
+        .study-tabs {
+            width: 100%;
+            flex-wrap: wrap;
+        }
+        .study-tabs .tab-btn {
+            flex: 1 1 140px;
+            justify-content: center;
+            padding: 8px 10px;
+            font-size: 0.82rem;
+        }
+        .study-header-card,
+        .course-section,
+        .study-gen-card,
+        .study-preview-card {
+            padding: 1.25rem 1.1rem !important;
+        }
+        .study-gen-card h2,
+        .study-preview-card h2 {
+            font-size: 1.45rem !important;
+        }
+        .course-row #courseName {
+            min-width: 0 !important;
+            flex: 1 1 100% !important;
+        }
+        .course-row .btn {
+            flex: 1;
+        }
+        .module-header {
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 14px 16px;
+        }
+        .module-progress-bar {
+            width: 90px;
+        }
+        .add-topic-row {
+            flex-wrap: wrap;
+        }
+        .add-topic-row input {
+            min-width: 0;
+            flex: 1 1 180px;
+        }
     }
     .toast.show {
         opacity: 1;
